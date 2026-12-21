@@ -1,0 +1,22 @@
+Clash Verge Rev 日志级别配置说明（请勿直接覆盖他人的 config.yaml）
+================================================================
+
+1. 目标文件位置：
+   %APPDATA%\io.github.clash-verge-rev.clash-verge-rev\config.yaml
+
+2. 修改内容：
+   找到 `log-level:` 这一行，改为：
+
+   log-level: info
+
+   （如果文件中没有这一行，在顶层新增一行 `log-level: info` 即可。）
+
+3. 为什么要改在 config.yaml 而不是 Script.js？
+   在 Clash Verge Rev v2.6.0 的配置渲染管线（crates/clash-verge-config-render/src/lib.rs）中：
+   - `log-level` 属于控制面字段（CONTROL_PLANE_KEYS），由应用层拥有并写入最终运行配置；
+   - 在 `Script.js` 中改写 `config["log-level"]` 可能会被应用层覆盖或忽略；
+   - 修改完成后，请在 Clash Verge Rev UI 中重载配置或重启软件使其生效。
+
+4. 隐私提醒：
+   本工具包刻意不包含任何个人 `config.yaml` / `profiles.yaml` / 订阅链接 / 节点信息，
+   请使用你自己的 Clash 订阅链接在客户端内导入后再应用 `Script.js`。

@@ -1,0 +1,22 @@
+# 大体积可执行文件通过 GitHub Releases 分发（本地离线分享包仍保留在 bin/ 中）
+bin/*.exe
+
+# 敏感配置与个人运行数据（严禁提交到纯净项目仓库）
+config.yaml
+profiles.yaml
+clash-verge.yaml
+*.jsonl
+*.log
+*.pid
+tools/logs/
+tools/silent-net-recorder/logs/
+
+# 环境变量与密钥文件
+.env
+*.key
+*.pem
+
+# 系统临时文件
+.DS_Store
+Thumbs.db
+desktop.ini

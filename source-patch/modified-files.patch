@@ -1,0 +1,129 @@
+diff --git a/src-tauri/capabilities/migrated.json b/src-tauri/capabilities/migrated.json
+index c7b179d..151f7cc 100644
+--- a/src-tauri/capabilities/migrated.json
++++ b/src-tauri/capabilities/migrated.json
+@@ -12,6 +12,7 @@
+       "allow": ["$APPDATA/**", "$RESOURCE/../**", "**"]
+     },
+     "fs:allow-write-file",
++    "fs:allow-mkdir",
+     {
+       "identifier": "fs:scope",
+       "allow": ["$APPDATA/**", "$RESOURCE/../**", "**"]
+diff --git a/src/locales/en/layout.json b/src/locales/en/layout.json
+index da4042b..a504b76 100644
+--- a/src/locales/en/layout.json
++++ b/src/locales/en/layout.json
+@@ -6,6 +6,7 @@
+         "proxies": "Proxies",
+         "profiles": "Profiles",
+         "connections": "Connections",
++        "trafficLens": "Traffic",
+         "rules": "Rules",
+         "logs": "Logs",
+         "unlock": "Test",
+diff --git a/src/locales/zh/layout.json b/src/locales/zh/layout.json
+index 0fc52c2..747387c 100644
+--- a/src/locales/zh/layout.json
++++ b/src/locales/zh/layout.json
+@@ -6,6 +6,7 @@
+         "proxies": "代 理",
+         "profiles": "订 阅",
+         "connections": "连 接",
++        "trafficLens": "透 视",
+         "rules": "规 则",
+         "logs": "日 志",
+         "unlock": "测 试",
+diff --git a/src/pages/_layout.tsx b/src/pages/_layout.tsx
+index 72ddc46..12c65b6 100644
+--- a/src/pages/_layout.tsx
++++ b/src/pages/_layout.tsx
+@@ -14,6 +14,8 @@ import {
+   WindowResizeHandles,
+ } from '@/components/layout/window-controller'
+ import { useI18n } from '@/hooks/use-i18n'
++import { useLongTrafficMonitor } from '@/hooks/use-long-traffic-monitor'
++import { useTrafficAuditRecorder } from '@/hooks/use-traffic-audit-recorder'
+ import { useVerge } from '@/hooks/use-verge'
+ import { useWindowDecorations } from '@/hooks/use-window'
+ import { useEventBus } from '@/services/bus'
+@@ -121,6 +123,8 @@ const Layout = () => {
+ 
+   useEventBus(handleNotice)
+   usePendingFailures()
++  useLongTrafficMonitor()
++  useTrafficAuditRecorder()
+ 
+   useEffect(() => {
+     if (language) {
+diff --git a/src/pages/_navigation-meta.ts b/src/pages/_navigation-meta.ts
+index 2a5b575..786aaa7 100644
+--- a/src/pages/_navigation-meta.ts
++++ b/src/pages/_navigation-meta.ts
+@@ -12,6 +12,10 @@ export const navigationItems = {
+     label: 'layout.components.navigation.tabs.connections',
+     path: '/connections',
+   },
++  trafficLens: {
++    label: 'layout.components.navigation.tabs.trafficLens',
++    path: '/traffic-lens',
++  },
+   rules: { label: 'layout.components.navigation.tabs.rules', path: '/rules' },
+   logs: { label: 'layout.components.navigation.tabs.logs', path: '/logs' },
+   unlock: {
+diff --git a/src/pages/_navigation.tsx b/src/pages/_navigation.tsx
+index 1870ce5..4c16015 100644
+--- a/src/pages/_navigation.tsx
++++ b/src/pages/_navigation.tsx
+@@ -5,6 +5,7 @@ import LanguageOutlinedIcon from '@mui/icons-material/LanguageOutlined'
+ import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined'
+ import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined'
+ import SubjectOutlinedIcon from '@mui/icons-material/SubjectOutlined'
++import TrackChangesOutlinedIcon from '@mui/icons-material/TrackChangesOutlined'
+ import WifiOutlinedIcon from '@mui/icons-material/WifiOutlined'
+ import { type ComponentType, type ReactNode } from 'react'
+ 
+@@ -25,6 +26,7 @@ import ProfilePage from './profiles'
+ import ProxyPage from './proxies'
+ import RulesPage from './rules'
+ import SettingPage from './settings'
++import TrafficLensPage from './traffic-lens'
+ import UnlockPage from './unlock'
+ 
+ type NavigationItem = {
+@@ -55,6 +57,11 @@ export const navItems: NavigationItem[] = [
+     icon: [<LanguageOutlinedIcon key="mui" />, <ConnectionsSvg key="svg" />],
+     Component: ConnectionsPage,
+   },
++  {
++    ...navigationItems.trafficLens,
++    icon: [<TrackChangesOutlinedIcon key="mui" />, <ConnectionsSvg key="svg" />],
++    Component: TrafficLensPage,
++  },
+   {
+     ...navigationItems.rules,
+     icon: [<ForkRightOutlinedIcon key="mui" />, <RulesSvg key="svg" />],
+diff --git a/src/types/generated/i18n-keys.ts b/src/types/generated/i18n-keys.ts
+index 0cd5eda..15c8754 100644
+--- a/src/types/generated/i18n-keys.ts
++++ b/src/types/generated/i18n-keys.ts
+@@ -153,6 +153,7 @@ export const translationKeys = [
+   'layout.components.navigation.tabs.proxies',
+   'layout.components.navigation.tabs.profiles',
+   'layout.components.navigation.tabs.connections',
++  'layout.components.navigation.tabs.trafficLens',
+   'layout.components.navigation.tabs.rules',
+   'layout.components.navigation.tabs.logs',
+   'layout.components.navigation.tabs.unlock',
+diff --git a/src/types/generated/i18n-resources.ts b/src/types/generated/i18n-resources.ts
+index 2ee1271..e999f60 100644
+--- a/src/types/generated/i18n-resources.ts
++++ b/src/types/generated/i18n-resources.ts
+@@ -251,6 +251,7 @@ export interface TranslationResources {
+             proxies: string
+             rules: string
+             settings: string
++            trafficLens: string
+             unlock: string
+           }
+         }

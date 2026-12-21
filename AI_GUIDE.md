@@ -1,0 +1,167 @@
+# AI 助手运维手册（AI_GUIDE）
+
+本文档写给**后续接手维护的 AI 编程助手**。阅读完本文档后，你应能在不依赖历史聊天记录的情况下，独立完成首次部署、每日日志分析、规则增补、故障排查与源码重编译。
+
+> **术语区分**：本仓库称为 **纯净项目**（零个人订阅/日志/账号信息，用于公开分享与新机初始化）；用户在自己电脑上导入个人订阅与日常运行后的实例称为 **自用项目**。相对官方原版的差异与优势详见 [`VS_OFFICIAL.md`](./VS_OFFICIAL.md)。
+>
+> **隐私红线**：在任何输出、脚本或文档中，**严禁**写入、保存或回显用户的订阅 URL、节点服务器域名/IP、UUID、密码或个人完整日志。
+
+---
+
+## 一、架构与关键机制
+
+1. **核心组件**
+   - 定制版客户端：`bin/clash-verge.exe`（基于官方 Clash Verge Rev `v2.6.0` / commit `a5f58a7f5a95eb59cba5e6b7bbe3bb858185c8fd`，内核 Mihomo Meta）。
+   - 全局分流脚本：`config/Script.js`（当前共 **351 条规则**，无外部 `rule-providers` 依赖，仅使用内核自带 `geosite.dat` / `geoip.dat`）。
+   - 内置「透 视」面板（路由 `/traffic-lens`）：实时分类（15 个预设分组）、筛选记忆（`localStorage` key `clash-verge:traffic-lens:recorder:v1` / `clash-verge:traffic-lens:filters:v1`）、一键写入规则、单进程锁定开关（默认全 `OFF`）。
+   - 后台监控与审计录制（挂载在 `src/pages/_layout.tsx`）：
+     - `useLongTrafficMonitor()`：监控 `>= 30s` 且 `>= 50MB` 的非 `DIRECT` 活跃连接。
+     - `useTrafficAuditRecorder()`：将 `vpn_state`、`alert`、`conn` 写入每日 JSONL 日志。
+   - **日志目录硬编码提示**：预编译版 `bin/clash-verge.exe` 中 `src/utils/traffic-audit-log.ts` 将日志目录写为：
+     ```ts
+     D:\AIhuancun\Gemini\temp\traffic-logs\traffic-YYYY-MM-DD.jsonl
+     ```
+     - 若用户电脑有 `D:` 盘：可直接创建该目录（或让客户端自动创建，`fs:allow-mkdir` 已授权）。
+     - 若用户电脑没有 `D:` 盘，或想自定义路径：按本文档「六、源码重新编译」修改 `TRAFFIC_LOG_DIR` 后重新编译。
+
+2. **配置渲染管线顺序（极其重要）**
+   - 在 Clash Verge Rev `v2.6.0` 的 `crates/clash-verge-config-render/src/lib.rs` 中：
+     1. 先执行 `apply_sequence_overrides`（YAML 覆写）
+     2. 再执行 `global_script`（`Script.js`）
+     3. **`log-level` 属于应用层控制面字段（`CONTROL_PLANE_KEYS`）**，必须在 `%APPDATA%\io.github.clash-verge-rev.clash-verge-rev\config.yaml` 中设置为 `log-level: info`，写在 `Script.js` 中无效或会被覆盖。
+
+3. **为什么需要 `Script.js` 内的这些关键设置**
+   - `config["find-process-mode"] = "always"`：Mihomo 默认 `strict` 在无进程规则时不会解析进程名，导致「透 视」与日志里的 `process` 字段为空。必须保持为 `"always"`。
+   - `config.proxies` 直接过滤假节点（如 `1.1.1.1`）和套餐公告/到期节点，避免污染 UI 节点下拉框。
+   - `proxy-groups` 全部使用 `type: "select"`（**严禁引入 `url-test` / `fallback` 自动切换组**），彻底避免 AI 账号跨国跳 IP 触发风控。
+   - `🤖 AI 专用` 严格排除港/澳/俄/乌/印/中/白俄/朝/伊/古/叙/委及 `DIRECT`，使用**中英文正则 + 区分大小写词边界正则**，避免 `/IN/i` 误伤 `Singapore/United/Spain` 或 `/US/i` 误伤 `Russia/Australia`。
+   - `config.dns`：
+     - `nameserver` / `direct-nameserver` / `proxy-server-nameserver` 同时保留纯 UDP（`223.5.5.5`、`119.29.29.29`）和 DoH。
+     - `fallback` 使用**双组**（`https://1.1.1.1/dns-query#🤖 AI 专用` + `https://8.8.8.8/dns-query#🌐 通用代理`），防止单个节点失效导致全部海外 DNS 解析瘫痪。
+     - `nameserver-policy` 显式把 `geosite:cn` 交给国内 DNS，把 `+.google.cn` / `+.googleapis.cn` / `+.gstatic.cn` 交给海外 DoH。
+     - `fake-ip-filter` 包含 `"geosite:cn"` 和 45 条国内常用 CDN（抖音/字节/B站/小红书/QQ 等），**严禁写入 `"*.cn"`**（否则会让 `google.cn`/`googleapis.cn` 绕过 fake-ip）。
+   - `config.sniffer` 显式开启（`force-dns-mapping: true`、`parse-pure-ip: true`）。
+
+4. **内置日志 vs 静默记录器**
+   - Clash Service Mode 模式下，`logs/sidecar/` **不会**记录逐条连接详情。若要每日分析，必须保持「透 视」页面右上角 **`● 日志录制中`** 开启。
+   - 如果用户当前正在使用企业全局 VPN（如 Cisco AnyConnect）且不能开 Clash TUN，则运行 `tools/silent-net-recorder/启动静默记录.cmd`（不接管代理/TUN，仅轮询系统 DNS 缓存与 TCP 连接，日志保存在 `tools/silent-net-recorder/logs/`，含看门狗自愈）。
+
+---
+
+## 二、首次部署 SOP
+
+1. **安装官方原版 `v2.6.0`**
+   - 先询问用户期望的安装目录（推荐非系统盘，例如 `D:\Program Files (x86)\ClashVergeRev\`）。
+   - 运行 `bin/Clash.Verge_2.6.0_x64-setup.exe` 完成安装并退出软件（确保后台没有残留 `clash-verge.exe`）。
+2. **备份并替换定制主程序**
+   - 将 `<安装目录>\clash-verge.exe` 重命名备份为 `<安装目录>\clash-verge.exe.orig`（方便以后随时回滚）。
+   - 复制 `bin/clash-verge.exe` 到 `<安装目录>\clash-verge.exe`。
+3. **导入用户自己的订阅**
+   - 让用户自己在客户端「订阅」页导入 Clash 订阅链接并激活。
+   - （可选）若用户需要把某条阿里云/腾讯云公网 IP 或内网域名加入直连，请编辑 `Script.js` 顶部的 `USER_DIRECT_DOMAINS` / `USER_DIRECT_IPS`。
+4. **部署 `Script.js` 与 `log-level: info`**
+   - 将 `config/Script.js` 复制到：
+     `%APPDATA%\io.github.clash-verge-rev.clash-verge-rev\profiles\Script.js`
+   - 在客户端「订阅 → 全局扩展脚本」确认已启用。
+   - 按 `config/config-log-level-tip.txt` 修改 `%APPDATA%\io.github.clash-verge-rev.clash-verge-rev\config.yaml`，设置 `log-level: info`。
+   - **重要**：不要用他人文件覆盖用户的 `config.yaml` 或 `profiles.yaml`。
+5. **准备日志目录**
+   - 若有 `D:` 盘，创建 `D:\AIhuancun\Gemini\temp\traffic-logs`；若无 `D:` 盘，提示用户是否需要修改 `TRAFFIC_LOG_DIR` 后重编译。
+6. **客户端模式配置**
+   - 开启 **服务模式（Service Mode）** → 开启 **TUN 模式** → 选择 **规则模式（Rule）**。
+   - 进入「代 理」页，手动固定各策略组节点（尤其确认 `🤖 AI 专用` 选中的是非港/澳/俄/乌/印/中节点，且可正常连通）。
+7. **校验配置**
+   - 用安装目录下的内核执行配置校验（注意 Windows 下参数带空格要整串加引号）：
+     ```powershell
+     & "<安装目录>\verge-mihomo.exe" -t -d "<安装目录>\resources" -f "$env:APPDATA\io.github.clash-verge-rev.clash-verge-rev\clash-verge.yaml"
+     ```
+     预期输出 `test is successful`。
+
+---
+
+## 三、每日日志分析与规则完善 SOP
+
+1. **运行分析脚本**
+   - 内置审计日志分析（自动搜索 `D:\AIhuancun\Gemini\temp\traffic-logs`、`%USERPROFILE%\clash-traffic-logs`、`tools\logs`，也可直接传路径）：
+     ```powershell
+     node "<KIT_DIR>\tools\analyze-traffic-logs.mjs"
+     # 或指定文件/目录
+     node "<KIT_DIR>\tools\analyze-traffic-logs.mjs" "D:\AIhuancun\Gemini\temp\traffic-logs\traffic-2026-12-22.jsonl"
+     ```
+   - 静默被动记录日志分析（如果当天使用过 `silent-net-recorder`）：
+     ```powershell
+     node "<KIT_DIR>\tools\silent-net-recorder\analyze-passive-logs.mjs"
+     ```
+2. **重点排查维度**
+   - **维度 A · `🚨 AI 风险告警`**：检查是否有 AI 进程或 AI/Google/Claude/Codex/VS Code AI 域名误走 `DIRECT` 或非 AI 节点。先核对 `vpn_state` 是否是用户手动切到了 `mode=direct`！
+   - **维度 B · `🔥 >50MB 长连接告警`**：检查是否有大文件下载、模型权重、软件更新包误走高价/住宅 AI 节点，若是则应加入 `GROUP_DOWNLOAD`（并在规则中放在 `GEOSITE,category-ai-!cn` 之前，参考 `huggingface.co`）。
+   - **维度 C · `🎯 漏网之鱼 (MATCH)` Top 40**：把高频未分类域名归位到 AI / 流媒体 / 通用代理 / 下载 / 国内直连。
+   - **维度 D · `未分类 (other)` Top 30**：判断是否有新出现的国内 App/云/系统探测域名应补入直连与 `fake-ip-filter`。
+3. **修改 `Script.js` 的铁律**
+   - **绝对保留**用户已有的标记块内容：
+     - `// === TRAFFIC_LENS_RULES_START ===` ... `// === TRAFFIC_LENS_RULES_END ===`
+     - `// === TRAFFIC_LENS_PROCESS_SWITCHES_START ===` ... `// === TRAFFIC_LENS_PROCESS_SWITCHES_END ===`
+   - **严格遵守规则优先级（从上到下）**：
+     1. 本地回环与局域网直连
+     2. `TRAFFIC_LENS_RULES`（透视面板自定义规则）
+     3. `TRAFFIC_LENS_PROCESS_SWITCHES`（单进程锁定开关，默认全 `false`；`bypassCN: true` 时使用 `AND,((PROCESS-NAME,...),(NOT,((GEOSITE,cn))),(NOT,((GEOIP,CN))))`）
+     4. 用户自定义直连域名 / IP（`USER_DIRECT_DOMAINS` / `USER_DIRECT_IPS`）
+     5. 国外流媒体（**必须在 `GEOSITE,google` 之前**，确保 YouTube 走流媒体组）
+     6. 大体积 AI 模型/仓库下载（如 `huggingface.co`、`hf.co`，**必须在 `GEOSITE,category-ai-!cn` 之前**）
+     7. AI 服务 / 反重力 / Google 登录认证 / 风控遥测 / VS Code AI / 海外 MCP（**必须在 `DOMAIN-SUFFIX,cn` 和 `GEOSITE,cn` 之前**，含 Google 核心 IP 段兜底）
+     8. 海外开发仓库与下载源（`GROUP_DOWNLOAD`）
+     9. 海外社交与 IP 检测（`GROUP_PROXY`）
+     10. 国内云厂商、开发镜像站、常用国内站点（`DIRECT`）
+     11. `GEOSITE,cn,DIRECT` 与 `GEOIP,CN,DIRECT`
+     12. `MATCH,🎯 漏网之鱼`（默认指向 `🤖 AI 专用`）
+   - 同步更新 `fake-ip-filter`（仅国内确认直连的域名/CDN，**禁止加 `"*.cn"`**）。
+4. **改完必须验证**
+   - 运行 `node --check "<Script.js>"` 检查语法。
+   - 用 `verge-mihomo.exe -t` 校验最终生成配置，确认 `test is successful`。
+   - 让用户在 Clash Verge Rev 中点击重载配置（并确认 `traffic-lens` 正常显示分类与规则命中）。
+
+---
+
+## 四、故障排查手册（踩过的坑）
+
+| 现象 | 常见根因 | 处理方法 |
+| :--- | :--- | :--- |
+| 规则模式下 **ChatGPT / AI 打不开**，但全局或老 VPN 能开 | ① 当前 `🤖 AI 专用` 选中的节点已失效/0 字节响应（例如某家宽节点宕机）；② 同时开着企业全局 VPN 造成 DNS 超时（`dns resolve failed`） | ① 在「代 理」切换一个健康的干净节点（如测试 `US01-ATT`），抓日志确认是否有传输字节；② 确认没有 Cisco AnyConnect 等全隧道网卡处于 `Up` 状态；③ 检查 `dns.fallback` 是否是双组而非单一故障组。 |
+| 开启梯子后 **抖音 / 国内视频卡住** | ① `fake-ip-filter` 缺失 `geosite:cn` 或字节/抖音/B站/小红书 CDN；② 缺失 `nameserver-policy` 的 `geosite:cn` 规则；③ `dns.fallback` 单组指向了死节点拖垮解析 | 对齐本包 `config/Script.js` 的 `dns` 配置（45 条 `fake-ip-filter` + `geosite:cn` `nameserver-policy` + 双组 `fallback`）。 |
+| 「透 视」面板里 **`process` 字段全是空** | Mihomo 默认 `find-process-mode: strict`，在所有单进程开关关闭时跳过进程解析 | 确认 `Script.js` 中包含 `config["find-process-mode"] = "always"` 并已重载。 |
+| **`api.githubcopilot.com` 等被误归为社交类** | 短域名（如 `t.co`）未锚定导致子串误匹配 | 本包 `source-patch/src/utils/traffic-lens.ts` 已用 `(?:^|\.)...$` 修复；未来新增短域名规则时务必同样锚定。 |
+| **`🤖 AI 专用` 里混入俄罗斯/澳大利亚，或新加坡/美国被误剔除** | 正则 `/IN/i` 误伤 `Singapore/United/Spain`，`/US/i` 误伤 `Russia/Australia` | 保持 `aiBlockZhEnRegex` 与区分大小写且带词边界的 `aiBlockCodeRegex` 分开判断，切勿改成简单 `/IN|US/i`。 |
+| **节点测试 `Start-Process` 报错路径拆开** | Windows 路径含空格（如 `D:\Program Files (x86)\...`）时 `-ArgumentList @(...)` 数组传参被拆断 | 改为单个完整加引号字符串：`-ArgumentList '-d "D:\Program Files (x86)\...\resources" -f "..."'`。 |
+| **分析脚本报错 JSON 解析失败** | PowerShell 5.1 `Set-Content -Encoding UTF8` 会写入 UTF-8 BOM | 读取日志时始终先执行 `.replace(/^\uFEFF/, '')`（本包 `tools/` 已内置）。 |
+| **静默记录器运行几分钟后卡死** | 子进程 `stderr` 管道未消费导致阻塞，或 WMI `Get-CimInstance` 挂起 | 本包 `tools/silent-net-recorder/recorder.mjs` 已修复：`stdio: ['ignore','pipe','ignore']`、改用原生 `Get-Process`、内置 20 秒 tick 看门狗自动重启 worker。 |
+| **`win1910.ipv6.microsoft.com` 出现在日志里** | Windows 系统正常 IPv6 连通性探测，与 Claude / AI 无关 | 已在 `Script.js` 中加入直连白名单，无需担心。 |
+| **关闭「日志录制」开关后还能正常分流吗？** | 可以，关闭仅停止落盘写 JSONL，不影响分流和实时「透 视」页面 | 只是 Service Mode 不会把逐条连接写入 `logs/sidecar/`，想让 AI 次日做完整分析时记得保持开启。 |
+| **PowerShell 报 `pnpm.ps1` 无法加载** | Windows PowerShell 5.1 默认 ExecutionPolicy 限制脚本 | 改用 `pnpm.cmd`（如 `pnpm.cmd run web:build`）。 |
+
+---
+
+## 五、关于 `ATT` 与 `HOME` 节点后缀的常识
+
+- **`ATT`（如 `US01-ATT`）**：指走 AT&T（美国大型宽带运营商）住宅网络的线路，通常是更受认可的真实 ISP 住宅出口。
+- **`HOME`（如 `US02-HOME`）**：通常指普通美国家庭宽带（未细分运营商）。
+- **选择建议**：优先选实测连通稳定、有正常双向流量且非港/澳/俄/乌/印/中的住宅/原生节点；选定后固定使用，不要频繁在多个国家/城市之间来回切。
+
+---
+
+## 六、源码重新编译
+
+详见 [`source-patch/PATCH_SUMMARY.md`](./source-patch/PATCH_SUMMARY.md)。核心环境：`rustc >= 1.100`、`node >= 22`、`pnpm.cmd`，命令：
+
+```powershell
+pnpm.cmd exec vitest run src/utils/traffic-lens.test.ts src/utils/traffic-audit-log.test.ts
+pnpm.cmd run web:build
+pnpm.cmd exec tauri build --no-bundle -- --profile fast-release
+```
+
+---
+
+## 七、回滚方案
+
+1. 退出 Clash Verge Rev 客户端。
+2. 删除或改名 `<安装目录>\clash-verge.exe`，将 `<安装目录>\clash-verge.exe.orig` 改回 `clash-verge.exe`。
+3. 如需恢复默认分流，在客户端「订阅 → 全局扩展脚本」中清空或关闭 `Script.js`。
