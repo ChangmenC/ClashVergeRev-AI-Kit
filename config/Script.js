@@ -810,7 +810,10 @@ function main(config, profileName) {
     "steamstatic.com",
     "login.live.com",
     "catalog.gamepass.com",
-    "privacy.xboxlive.com",
+    "xboxlive.com",
+    "odc.officeapps.live.com",
+    "figma.com",
+    "supabase.co",
   ];
   for (const d of generalProxyDomains) {
     rules.push(`DOMAIN-SUFFIX,${d},${GROUP_PROXY}`);
@@ -925,11 +928,23 @@ function main(config, profileName) {
     "kaizen.nvidia.com",
     "ota.nvidia.com",
     "ndcpp.com",
+    "pool.ntp.org",
+    "time.windows.com",
+    "edge-consumer-static.azureedge.net",
+    "go.microsoft.com",
+    "smartscreen.microsoft.com",
+    "prod.do.dsp.mp.microsoft.com",
+    "config.edge.skype.com",
+    "ngx.download.nvidia.com",
+    "ops-gx.nvidia.com",
+    "t1.kakaocdn.net",
+    "stat.tiara.kakao.com",
     "cn",
   ];
   for (const d of directDomains) {
     rules.push(`DOMAIN-SUFFIX,${d},DIRECT`);
   }
+  rules.push("PROCESS-NAME,QQ.exe,DIRECT", "PROCESS-NAME,Weixin.exe,DIRECT");
 
   // (7) 国内域名与国内 IP 兜底直连（确保未列出的国内站点、国内云 SSH 22、国内 MCP 均直连）
   rules.push("GEOSITE,cn,DIRECT");

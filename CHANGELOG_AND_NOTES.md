@@ -37,7 +37,7 @@
    - `ChatGPT.exe` / `Antigravity.exe` 等内置浏览器桌面壳访问**明确规则命中且不含 AI/Google/认证遥测关键词**的普通网站（如 QQ 音乐、微信登录、Figma）自动归入 `浏览器 · 其他网页`，不再误拉红色 `🚨 AI风险`；而 AI 域名直连、空规则 `mode=direct` 及纯 CLI/后端进程（`claude.exe` / `codex.exe` / `language_server*.exe`）直连依然 100% 飙红告警。
    - 顶部红色 AI 风险横幅新增 **`清空历史`** 快捷按钮。
 
-### B. 加固版分流脚本（`config/Script.js`，392 条规则）
+### B. 加固版分流脚本（`config/Script.js`，408 条规则）
 
 1. **零自动切换防风控**：5 个策略组全部为纯 `select`（`🤖 AI 专用`、`🎬 流媒体`、`🌐 通用代理`、`📥 海外下载`、`🎯 漏网之鱼`），彻底去除 `url-test` / `fallback` 自动测速乱跳 IP。
 2. **节点清洗**：直接从 `config.proxies` 剔除假服务器（`1.1.1.1` 等）与公告/到期信息节点；`🤖 AI 专用` 严格排除港/澳/俄/乌/印/中/白俄/朝/伊/古/叙/委与 `DIRECT`，修复正则边界碰撞问题，并将 `US*-ATT` / `US*-HOME` 等美国家宽节点置顶。
@@ -61,6 +61,10 @@
    - 新增 **14 条高区分度 `DOMAIN-KEYWORD` 提前截胡**（`anthropic`、`claude`、`openai`、`chatgpt`、`oaiusercontent`、`oaistatic`、`antigravity`、`gemini`、`deepmind`、`googleapis`、`gstatic`、`githubcopilot`、`statsig`、`arkoselabs`），在 `.cn` 直连规则之前强制导流至 `🤖 AI 专用`，并同步在 `dns.nameserver-policy` 中补充 `+.openai.cn`、`+.anthropic.cn`、`+.claude.cn`、`+.gemini.cn`。
    - **默认启用 4 个核心 AI 进程锁**：`claude.exe` / `codex.exe` 无条件锁死 `🤖 AI 专用`（`bypassCN: false`）；`language_server.exe` / `language_server_windows_x64.exe` 开启 `bypassCN: true` 锁定海外流量走 `🤖 AI 专用`（`USER_DIRECT` 特例移至进程开关之前，保证显式直连优先级）。
    - **`🎯 漏网之鱼` 移除 `DIRECT` 选项**（仅保留 `[🤖 AI 专用, 🌐 通用代理]`，默认 `🤖 AI 专用`），宁可断连绝不误放行大陆 IP；未收录新域名仍打上 `⚠️ 漏网` 标记供 AI 每日分析归类。
+8. **2026-12-23 实战日志降噪与家宽保纯优化（392 → 408 条）**：
+   - 升级 `privacy.xboxlive.com` 为 `xboxlive.com`（覆盖全部 Xbox 认证域名），并将 `figma.com`、`supabase.co`、`odc.officeapps.live.com` 归入 `🌐 通用代理`，不再蹭 `🤖 AI 专用` 家宽流量。
+   - 新增 NTP 校时、Edge/SmartScreen、Windows 更新分发、NVIDIA 更新/遥测、PotPlayer 统计域名直连（`pool.ntp.org`、`time.windows.com`、`edge-consumer-static.azureedge.net`、`go.microsoft.com`、`smartscreen.microsoft.com`、`prod.do.dsp.mp.microsoft.com`、`config.edge.skype.com`、`ngx.download.nvidia.com`、`ops-gx.nvidia.com`、`t1.kakaocdn.net`、`stat.tiara.kakao.com`）。
+   - 新增 `PROCESS-NAME,QQ.exe,DIRECT` 与 `PROCESS-NAME,Weixin.exe,DIRECT`，避免 QQ/微信海外腾讯 IP 蹭用 AI 住宅节点。
 
 ### C. 便携版辅助工具（`tools/`）
 
