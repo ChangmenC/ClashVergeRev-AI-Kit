@@ -28,7 +28,7 @@
 
 | 相对路径 | 职责说明 |
 | :--- | :--- |
-| `src/pages/traffic-lens.tsx` | 「透 视」页面 UI：15 类预设分组卡片（活跃 / 代理 / 直连 / 风险）、筛选记忆（`localStorage`）、漏网之鱼 / AI 风险 / 大流量 >50MB 快捷筛选、行内一键规则按钮（直连 / AI / 流媒体 / 通用 / 下载 / 进程开关 / 自定义）、单进程锁定开关面板（默认全关）、日志录制开关与路径展示。 |
+| `src/pages/traffic-lens.tsx` | 「透 视」页面 UI：15 类预设分组卡片（活跃 / 代理 / 直连 / 风险）、筛选记忆（`localStorage`）、漏网之鱼 / AI 风险 / 大流量 >50MB 快捷筛选、行内一键规则按钮（直连 / AI / 流媒体 / 通用 / 下载 / 进程开关 / 自定义）、单进程锁定开关面板（配合 `Script.js` 默认锁定 4 个核心 AI 进程，其余关闭）、日志录制开关与路径展示。 |
 | `src/utils/traffic-lens.ts` | 流量归类引擎与风险判定逻辑：15 类预设分类、短域名边界锚定（`(?:^|\.)...$` 防误伤）、共享认证/遥测域名优先按进程归属、VS Code AI 端点风险判定、`isFallback` 区分漏网与 AI 风险、`Script.js` 自定义规则与进程开关读写辅助。 |
 | `src/utils/traffic-lens.test.ts` | `traffic-lens.ts` 的 Vitest 单元测试。 |
 | `src/hooks/use-long-traffic-monitor.ts` | 后台长连接大流量监控：忽略短连接（<30s）、小流量（<50MB）、`DIRECT` 与已关闭连接；同一目标 5 分钟冷却提醒；横幅支持 `立即查看` / `已知晓`。 |

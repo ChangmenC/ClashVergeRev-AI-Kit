@@ -15,7 +15,7 @@
    - 快捷过滤标签：`漏网之鱼 (N)`、`AI 风险 (N)`、`大流量>50MB (N)`。
    - 已关闭连接倒序显示（最新在最前），节点下拉列表自动去重。
    - 行内一键加规则按钮：`直连` / `AI` / `流媒体` / `通用` / `下载` / `进程开关` / `自定义`。
-   - **单进程代理锁定开关面板**：内置 13 个常用开发进程（含新版反重力后端 `language_server.exe` 与旧版 `language_server_windows_x64.exe`、`claude.exe`、`codex.exe`、`Code.exe`、`chrome.exe`、`ssh.exe`、`git.exe`、`node.exe`、`python.exe` 等），**默认全部关闭**，按需手动锁定。
+   - **单进程代理锁定开关面板**：内置 13 个常用开发进程（含新版反重力后端 `language_server.exe` 与旧版 `language_server_windows_x64.exe`、`claude.exe`、`codex.exe`、`Code.exe`、`chrome.exe`、`ssh.exe`、`git.exe`、`node.exe`、`python.exe` 等），在 `Script.js` 中默认开启 4 个核心 AI 进程锁，其余 9 个保持关闭，可随时在面板内按需增减。
 2. **精准归属与风险判定引擎（`src/utils/traffic-lens.ts`）**
    - 共享认证与遥测域名（如 `auth0.com`、`statsig*`、`featureassets.org`、`sentry.io`、`datadoghq.{com,eu}`）优先按进程/路径归属，避免把 Claude/Codex 登录流量错算到其他分组。
    - 短域名全部使用 `(?:^|\.)...$` 边界锚定（修复曾出现的 `t.co` 误命中 `api.githubcopilot.com` 问题）。
