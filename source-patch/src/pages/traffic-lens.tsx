@@ -830,17 +830,26 @@ const TrafficLensPage = () => {
           severity="error"
           sx={{ py: 0.25 }}
           action={
-            <Button
-              color="inherit"
-              size="small"
-              onClick={() => {
-                setViewTab('connections')
-                setSelectedGroup('all')
-                setIssueFilter('ai_risk')
-              }}
-            >
-              立即查看
-            </Button>
+            <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+              <Button
+                color="inherit"
+                size="small"
+                onClick={() => {
+                  setViewTab('connections')
+                  setSelectedGroup('all')
+                  setIssueFilter('ai_risk')
+                }}
+              >
+                立即查看
+              </Button>
+              <Button
+                color="inherit"
+                size="small"
+                onClick={() => clearClosedConnections()}
+              >
+                清空历史
+              </Button>
+            </Stack>
           }
         >
           检测到 <strong>{summary.aiRiskCount}</strong> 条 AI（Antigravity / Claude / Codex / VS Code AI）风险连接（直连、漏网或高危地区节点），请立即排查避免风控封号。

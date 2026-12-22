@@ -202,8 +202,12 @@ const VSCODE_AI_RISK_HOST_REGEX =
 const AI_RISK_NODE_ZH_REGEX = /香港|港|澳门|澳|俄罗斯|俄|乌克兰|乌|印度|中国|Hong\s*Kong|Macau|Russia|Ukraine|India|China/i
 const AI_RISK_NODE_CODE_REGEX = /(?:^|[^A-Za-z])(HK|HKT|MO|RU|UA|IN|CN|BY|KP|IR|CU|SY|VE)(?:[^A-Za-z]|$)/
 
+const AI_DESKTOP_SHELL_PROC_REGEX = /^(chatgpt|antigravity)(\.exe)?$/i
+const AI_SUSPECT_HOST_REGEX =
+  /anthropic|claude|openai|chatgpt|oaiusercontent|oaistatic|antigravity|gemini|deepmind|googleapis|gstatic|google\.com|google\.cn|\.goog$|githubcopilot|statsig|arkoselabs|auth0|turnstile|hcaptcha|sentry\.io|datadoghq/i
+
 const SHARED_AUTH_TELEMETRY_REGEX =
-  /auth0\.com|arkoselabs\.com|funcaptcha\.com|challenges\.cloudflare\.com|turnstile\.cloudflare\.com|cloudflareinsights\.com|hcaptcha\.com|clerk\.com|clerk\.dev|clerk\.accounts\.dev|okta\.com|oktacdn\.com|workos\.com|workoscdn\.com|stytch\.com|statsig\.com|statsigapi\.net|featuregates\.org|featureassets\.org|prodregistryv2\.org|sentry\.io|intercom\.io|intercomcdn\.com|intercomassets\.com|stripe\.com|stripe\.network|stripecdn\.com|segment\.io|segment\.com|datadoghq\.com|datadoghq\.eu|honeycomb\.io|launchdarkly\.com|posthog\.com|amplitude\.com|mixpanel\.com/i
+  /auth0\.com|arkoselabs\.com|funcaptcha\.com|challenges\.cloudflare\.com|turnstile\.cloudflare\.com|cloudflareinsights\.com|nel\.cloudflare\.com|hcaptcha\.com|clerk\.com|clerk\.dev|clerk\.accounts\.dev|okta\.com|oktacdn\.com|workos\.com|workoscdn\.com|stytch\.com|statsig\.com|statsigapi\.net|featuregates\.org|featureassets\.org|prodregistryv2\.org|sentry\.io|intercom\.io|intercomcdn\.com|intercomassets\.com|stripe\.com|stripe\.network|stripecdn\.com|segment\.io|segment\.com|datadoghq\.com|datadoghq\.eu|honeycomb\.io|launchdarkly\.com|posthog\.com|amplitude\.com|mixpanel\.com/i
 
 const GOOGLE_CORE_IP_REGEX =
   /^(142\.25[01]\.|172\.217\.|172\.253\.|216\.58\.|216\.239\.|74\.125\.|64\.233\.|108\.177\.)/
@@ -273,7 +277,7 @@ export function classifyTrafficConnection(
   } else if (/xiaohongshu\.com|xhscdn\.com|xhslink\.com|rednote\.com/i.test(host)) {
     groupId = 'browser_xhs'
   } else if (
-    /(?:^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|googlevideo\.com|ytimg\.com|yt3\.ggpht\.com|youtubei\.googleapis\.com|netflix\.com|nflxvideo\.net|nflximg\.[^.]+|nflxext\.com|nflxso\.net|disneyplus\.com|disney-plus\.net|dssott\.com|bamgrid\.com|spotify\.com|spotifycdn\.com|scdn\.co|tiktok\.com|tiktokv\.com|tiktokcdn\.com|byteoversea\.com|twitch\.tv|twitchcdn\.net|ttvnw\.net|jtvnw\.net|hbo\.com|hbomax\.com|max\.com|hulu\.com|huluim\.com|primevideo\.com|aiv-cdn\.net|aiv-delivery\.net|crunchyroll\.com|vimeo\.com|vimeocdn\.com|nicovideo\.jp|abema\.tv|dailymotion\.com|emby\.media|tv\.apple\.com|viu\.com|bahamut\.com\.tw|gamer\.com\.tw|pornhub\.com|phncdn\.com|xvideos\.com|missav\.com|jable\.tv|iwara\.tv)$/i.test(
+    /(?:^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|googlevideo\.com|ytimg\.com|yt3\.ggpht\.com|yt3\.googleusercontent\.com|youtubei\.googleapis\.com|netflix\.com|nflxvideo\.net|nflximg\.[^.]+|nflxext\.com|nflxso\.net|disneyplus\.com|disney-plus\.net|dssott\.com|bamgrid\.com|spotify\.com|spotifycdn\.com|scdn\.co|tiktok\.com|tiktokv\.com|tiktokcdn\.com|byteoversea\.com|twitch\.tv|twitchcdn\.net|ttvnw\.net|jtvnw\.net|hbo\.com|hbomax\.com|max\.com|hulu\.com|huluim\.com|primevideo\.com|pv-cdn\.net|aiv-cdn\.net|aiv-delivery\.net|crunchyroll\.com|vimeo\.com|vimeocdn\.com|nicovideo\.jp|abema\.tv|dailymotion\.com|emby\.media|tv\.apple\.com|viu\.com|bahamut\.com\.tw|gamer\.com\.tw|pornhub\.com|phncdn\.com|xvideos\.com|missav\.com|jable\.tv|iwara\.tv)$/i.test(
       host,
     )
   ) {
@@ -291,7 +295,7 @@ export function classifyTrafficConnection(
   ) {
     groupId = 'gaming'
   } else if (
-    /(?:^|\.)(context7\.com|modelcontextprotocol\.io|smithery\.ai|glama\.ai|mcp\.so)$/i.test(
+    /(?:^|\.)(context7\.com|modelcontextprotocol\.io|smithery\.ai|glama\.ai|mcp\.so|gemini-api-docs-mcp\.dev)$/i.test(
       host,
     )
   ) {
@@ -356,6 +360,16 @@ export function classifyTrafficConnection(
   } else if (/mcp|sculta|context7|agy-fast/i.test(procAndPath)) {
     // Priority 5: Process / processPath & pure-IP Google fallback
     groupId = 'mcp'
+  } else if (
+    // Built-in browser shells (ChatGPT.exe / Antigravity.exe) visiting clearly non-AI websites
+    // via an explicit rule (e.g., qq.com DIRECT, or third-party design sites like figma.com in ChatGPT.exe)
+    AI_DESKTOP_SHELL_PROC_REGEX.test(processName) &&
+    host &&
+    !AI_SUSPECT_HOST_REGEX.test(host) &&
+    ((routeType === 'direct' && rule.trim().length > 0) ||
+      (/^chatgpt(\.exe)?$/i.test(processName) && routeType === 'proxy'))
+  ) {
+    groupId = 'browser_other'
   } else if (
     /antigravity|language_server/i.test(processName) ||
     (!host && GOOGLE_CORE_IP_REGEX.test(destinationIP))

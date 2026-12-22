@@ -562,3 +562,157 @@ describe('traffic-lens Script.js rule management', () => {
     expect(parseProcessSwitches(inserted)).toHaveLength(1)
   })
 })
+
+describe('traffic-lens false-positive suppression (keeps real AI risk alerts)', () => {
+  const codexDesktopPath =
+    'C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1215.8310.0_x64__2p2nqsd0c76g0\\app\\ChatGPT.exe'
+
+  it('classifies YouTube avatars (yt3.googleusercontent.com) and Prime Video CDN as streaming without AI risk', () => {
+    const yt = classifyTrafficConnection(
+      makeConn(
+        'yt-avatar',
+        { process: 'chrome.exe', host: 'yt3.googleusercontent.com' },
+        ['香港05-海外中转|油管免广', '🎬 流媒体'],
+        'GeoSite',
+      ),
+      true,
+    )
+    expect(yt.groupId).toBe('streaming')
+    expect(yt.isAiRisk).toBe(false)
+
+    const pv = classifyTrafficConnection(
+      makeConn(
+        'pv-dash',
+        { process: 'chrome.exe', host: 'vod-dash.main.amazon.pv-cdn.net' },
+        ['香港05-海外中转|油管免广', '🎬 流媒体'],
+        'DomainSuffix',
+      ),
+      true,
+    )
+    expect(pv.groupId).toBe('streaming')
+    expect(pv.isAiRisk).toBe(false)
+  })
+
+  it('classifies gemini-api-docs-mcp.dev as mcp', () => {
+    const mcp = classifyTrafficConnection(
+      makeConn(
+        'gem-mcp',
+        { process: 'language_server.exe', host: 'gemini-api-docs-mcp.dev' },
+        ['US01-ATT', '🤖 AI 专用'],
+        'DomainSuffix',
+      ),
+      true,
+    )
+    expect(mcp.groupId).toBe('mcp')
+    expect(mcp.isAiRisk).toBe(false)
+  })
+
+  it('suppresses false AI risk for non-AI sites inside ChatGPT.exe / Antigravity.exe built-in browsers', () => {
+    const qqMusic = classifyTrafficConnection(
+      makeConn(
+        'qq-music',
+        {
+          process: 'ChatGPT.exe',
+          processPath: codexDesktopPath,
+          host: 'y.qq.com',
+        },
+        ['DIRECT'],
+        'DomainSuffix',
+      ),
+      true,
+    )
+    expect(qqMusic.groupId).toBe('browser_other')
+    expect(qqMusic.isAiRisk).toBe(false)
+
+    const figma = classifyTrafficConnection(
+      makeConn(
+        'figma',
+        {
+          process: 'ChatGPT.exe',
+          processPath: codexDesktopPath,
+          host: 'www.figma.com',
+        },
+        ['美国1|CF优选|电信联通推荐', '🎯 漏网之鱼'],
+        'Match',
+      ),
+      true,
+    )
+    expect(figma.groupId).toBe('browser_other')
+    expect(figma.isAiRisk).toBe(false)
+
+    const agDomestic = classifyTrafficConnection(
+      makeConn(
+        'ag-cn',
+        { process: 'Antigravity.exe', host: 'www.baidu.com' },
+        ['DIRECT'],
+        'GeoSite',
+      ),
+      true,
+    )
+    expect(agDomestic.groupId).toBe('browser_other')
+    expect(agDomestic.isAiRisk).toBe(false)
+  })
+
+  it('keeps real AI risk alerts for AI domains, empty-rule direct mode, and pure CLI/backend processes', () => {
+    const chatgptDirect = classifyTrafficConnection(
+      makeConn(
+        'cg-direct',
+        {
+          process: 'ChatGPT.exe',
+          processPath: codexDesktopPath,
+          host: 'chatgpt.com',
+        },
+        ['DIRECT'],
+        'DomainSuffix',
+      ),
+      true,
+    )
+    expect(chatgptDirect.groupId).toBe('codex')
+    expect(chatgptDirect.isAiRisk).toBe(true)
+
+    const nelDirect = classifyTrafficConnection(
+      makeConn(
+        'nel-direct',
+        {
+          process: 'ChatGPT.exe',
+          processPath: codexDesktopPath,
+          host: 'a.nel.cloudflare.com',
+        },
+        ['DIRECT'],
+        'DomainSuffix',
+      ),
+      true,
+    )
+    expect(nelDirect.groupId).toBe('codex')
+    expect(nelDirect.isAiRisk).toBe(true)
+
+    const modeDirectEmptyRule = classifyTrafficConnection(
+      makeConn(
+        'mode-direct',
+        {
+          process: 'ChatGPT.exe',
+          processPath: codexDesktopPath,
+          host: 'y.qq.com',
+        },
+        ['DIRECT'],
+        '',
+      ),
+      true,
+    )
+    expect(modeDirectEmptyRule.groupId).toBe('codex')
+    expect(modeDirectEmptyRule.isAiRisk).toBe(true)
+
+    for (const proc of ['claude.exe', 'codex.exe', 'language_server.exe']) {
+      const cliDirect = classifyTrafficConnection(
+        makeConn(
+          `cli-${proc}`,
+          { process: proc, host: 'example.com' },
+          ['DIRECT'],
+          'DomainSuffix',
+        ),
+        true,
+      )
+      expect(cliDirect.isAiRisk).toBe(true)
+    }
+  })
+})

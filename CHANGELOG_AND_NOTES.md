@@ -30,8 +30,12 @@
    - 每 5 秒 / 满 50 行 / 页面卸载（`beforeunload`）自动刷盘保存。
    - 页面右上角提供 `● 日志录制中 (N)` 切换开关与 `日志路径` 快捷查看按钮。
 5. **单元测试与构建验证**
-   - `vitest`：2 个测试文件、11/11 通过。
+   - `vitest`：2 个测试文件、15/15 通过（含桌面壳内非 AI 网站防误报与真 AI 风险保留回归测试）。
    - `pnpm.cmd run web:build` 与 `tauri build --no-bundle -- --profile fast-release` 均编译通过（exit 0）。
+6. **2026-12-22 误报消除优化（不放松任何真实 AI 风险检测）**：
+   - `yt3.googleusercontent.com` 与 `pv-cdn.net` 归入 `🎬 流媒体`，`gemini-api-docs-mcp.dev` 归入 `mcp`，`nel.cloudflare.com` 纳入共享遥测检测。
+   - `ChatGPT.exe` / `Antigravity.exe` 等内置浏览器桌面壳访问**明确规则命中且不含 AI/Google/认证遥测关键词**的普通网站（如 QQ 音乐、微信登录、Figma）自动归入 `浏览器 · 其他网页`，不再误拉红色 `🚨 AI风险`；而 AI 域名直连、空规则 `mode=direct` 及纯 CLI/后端进程（`claude.exe` / `codex.exe` / `language_server*.exe`）直连依然 100% 飙红告警。
+   - 顶部红色 AI 风险横幅新增 **`清空历史`** 快捷按钮。
 
 ### B. 加固版分流脚本（`config/Script.js`，392 条规则）
 
