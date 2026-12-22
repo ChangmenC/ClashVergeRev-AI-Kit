@@ -517,6 +517,7 @@ function main(config, profileName) {
     "missav.com",
     "jable.tv",
     "iwara.tv",
+    "pv-cdn.net",
   ];
   for (const d of streamingDomains) {
     rules.push(`DOMAIN-SUFFIX,${d},${GROUP_STREAMING}`);
@@ -672,6 +673,7 @@ function main(config, profileName) {
     "smithery.ai",
     "glama.ai",
     "mcp.so",
+    "gemini-api-docs-mcp.dev",
   ];
 
   if (BLOCK_AI_QUIC) {
@@ -767,6 +769,12 @@ function main(config, profileName) {
     "whatsapp.com",
     "line.me",
     "bsky.app",
+    "deepl.com",
+    "crisp.chat",
+    "steamstatic.com",
+    "login.live.com",
+    "catalog.gamepass.com",
+    "privacy.xboxlive.com",
   ];
   for (const d of generalProxyDomains) {
     rules.push(`DOMAIN-SUFFIX,${d},${GROUP_PROXY}`);
@@ -858,11 +866,26 @@ function main(config, profileName) {
     "edge.microsoft.com",
     "storeedgefd.dsx.mp.microsoft.com",
     "fd.api.iris.microsoft.com",
-    "watson.events.data.microsoft.com",
+    "events.data.microsoft.com",
+    "client.wns.windows.com",
+    "activity.windows.com",
+    "settings-win.data.microsoft.com",
+    "cs.dds.microsoft.com",
+    "pti.store.microsoft.com",
     "win1910.ipv6.microsoft.com",
     "sogou.com",
     "qpic.cn",
     "ts-crl.ws.symantec.com",
+    "ts-ocsp.ws.symantec.com",
+    "crl3.digicert.com",
+    "ocsp.digicert.com",
+    "crl.quovadisglobal.com",
+    "ocsp.quovadisglobal.com",
+    "crl.comodoca.com",
+    "ocsp.comodoca.com",
+    "ocsp.sectigo.com",
+    "ocsp.intel.com",
+    "c.lencr.org",
     "kaizen.nvidia.com",
     "ota.nvidia.com",
     "ndcpp.com",

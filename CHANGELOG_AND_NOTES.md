@@ -33,7 +33,7 @@
    - `vitest`：2 个测试文件、11/11 通过。
    - `pnpm.cmd run web:build` 与 `tauri build --no-bundle -- --profile fast-release` 均编译通过（exit 0）。
 
-### B. 加固版分流脚本（`config/Script.js`，351 条规则）
+### B. 加固版分流脚本（`config/Script.js`，374 条规则）
 
 1. **零自动切换防风控**：5 个策略组全部为纯 `select`（`🤖 AI 专用`、`🎬 流媒体`、`🌐 通用代理`、`📥 海外下载`、`🎯 漏网之鱼`），彻底去除 `url-test` / `fallback` 自动测速乱跳 IP。
 2. **节点清洗**：直接从 `config.proxies` 剔除假服务器（`1.1.1.1` 等）与公告/到期信息节点；`🤖 AI 专用` 严格排除港/澳/俄/乌/印/中/白俄/朝/伊/古/叙/委与 `DIRECT`，修复正则边界碰撞问题，并将 `US*-ATT` / `US*-HOME` 等美国家宽节点置顶。
@@ -48,6 +48,11 @@
    - `huggingface.co` / `hf.co` 置于 `GEOSITE,category-ai-!cn` 之前（大模型下载走低倍率 `📥 海外下载`）。
    - 覆盖 Antigravity / Google / Claude / OpenAI / Codex / VS Code AI / 海外 MCP 及 8 个 Google 核心 IP CIDR 兜底。
    - `🎯 漏网之鱼` 默认指向 `🤖 AI 专用`，确保未知 AI 域名与主请求环境一致。
+6. **2026-12-22 实战日志增量加固（351 → 374 条，仅同步通用无隐私项）**：
+   - 新增反重力官方 MCP 文档域名 `gemini-api-docs-mcp.dev`（`🤖 AI 专用`）。
+   - 新增 Amazon Prime Video DASH `pv-cdn.net`（`🎬 流媒体`）。
+   - 新增 `deepl.com`、`crisp.chat`、`steamstatic.com`、`login.live.com`、`catalog.gamepass.com`、`privacy.xboxlive.com`（`🌐 通用代理`）。
+   - 升级 `watson.events.data.microsoft.com` 为 `events.data.microsoft.com`，并补充 Windows 系统推送/遥测与常见证书 OCSP/CRL 校验域名直连（`client.wns.windows.com`、`activity.windows.com`、`settings-win.data.microsoft.com`、`cs.dds.microsoft.com`、`pti.store.microsoft.com`、`ts-ocsp.ws.symantec.com`、`digicert`、`quovadisglobal`、`comodoca`、`sectigo`、`intel`、`c.lencr.org`）。
 
 ### C. 便携版辅助工具（`tools/`）
 

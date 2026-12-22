@@ -53,7 +53,7 @@
 | `docs/assets/traffic-lens-preview.png` | 「透 视」分流面板脱敏示例截图 |
 | `bin/Clash.Verge_2.6.0_x64-setup.exe` | 官方原版 `v2.6.0` 安装包（GitHub 请从 **Releases** 下载） |
 | `bin/clash-verge.exe` | 已编译好的定制版主程序（GitHub 请从 **Releases** 下载） |
-| `config/Script.js` | 最终加固版全局扩展脚本（**351 条规则**、纯 `select` 策略组、DNS/Sniffer 加固） |
+| `config/Script.js` | 最终加固版全局扩展脚本（**374 条规则**、纯 `select` 策略组、DNS/Sniffer 加固） |
 | `config/config-log-level-tip.txt` | 修改 `log-level: info` 的说明（不含任何个人隐私配置） |
 | `source-patch/` | 全部 15 个修改/新增源码文件 + `modified-files.patch` + `PATCH_SUMMARY.md` |
 | `tools/analyze-traffic-logs.mjs` | 便携版 Clash 内置日志分析脚本（零依赖，自动查找日志目录） |
