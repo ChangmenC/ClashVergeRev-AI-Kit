@@ -33,7 +33,8 @@
 ## 核心优势速览（相比官方原版 `v2.6.0`）
 
 - **纯手动固定节点（零自动切换）+ 严格排除高危地区**：彻底去除 `url-test` 乱跳 IP 导致的 AI 封号/降智风险。
-- **原生「透 视」分流面板**：15 类预设分组卡片（活跃/代理/直连/风险）、筛选记忆、一键加规则、13 个开发进程独立开关（默认全关）。
+- **原生「透 视」分流面板**：15 类预设分组卡片（活跃/代理/直连/风险）、筛选记忆、一键加规则、13 个开发进程独立开关（默认锁定 `claude.exe`、`codex.exe`、`language_server*.exe` 核心 AI 进程，其余保持关闭）。
+- **Fail-Closed 双道铁闸防撞直连**：14 条高区分度 `DOMAIN-KEYWORD` 在 `.cn` 直连规则前截胡新 AI 马甲域名 + `🎯 漏网之鱼` 移除 `DIRECT` 选项（宁可断连绝不误直连，未知域名仍标 `⚠️ 漏网` 供 AI 每日归类）。
 - **防漏网 + 防偷跑**：`find-process-mode: always` 全量进程识别、`🎯 漏网之鱼` 默认跟 `🤖 AI 专用`、后台 `≥30s 且 >50MB` 长连接大流量提醒。
 - **DNS/Sniffer 双重加固**：双组 `dns.fallback` + `geosite:cn` 与 45 条国内 CDN `fake-ip-filter`（严禁 `*.cn`），解决抖音卡死与 AI 断连。
 - **日志录制 + 企业 VPN 静默采集**：内置每日 JSONL 自动录制 + 便携分析脚本 + 不与 Cisco AnyConnect 冲突的静默记录器。
@@ -53,7 +54,7 @@
 | `docs/assets/traffic-lens-preview.png` | 「透 视」分流面板脱敏示例截图 |
 | `bin/Clash.Verge_2.6.0_x64-setup.exe` | 官方原版 `v2.6.0` 安装包（GitHub 请从 **Releases** 下载） |
 | `bin/clash-verge.exe` | 已编译好的定制版主程序（GitHub 请从 **Releases** 下载） |
-| `config/Script.js` | 最终加固版全局扩展脚本（**374 条规则**、纯 `select` 策略组、DNS/Sniffer 加固） |
+| `config/Script.js` | 最终加固版全局扩展脚本（**392 条规则**、纯 `select` 策略组、Fail-Closed 双道铁闸、DNS/Sniffer 加固） |
 | `config/config-log-level-tip.txt` | 修改 `log-level: info` 的说明（不含任何个人隐私配置） |
 | `source-patch/` | 全部 15 个修改/新增源码文件 + `modified-files.patch` + `PATCH_SUMMARY.md` |
 | `tools/analyze-traffic-logs.mjs` | 便携版 Clash 内置日志分析脚本（零依赖，自动查找日志目录） |

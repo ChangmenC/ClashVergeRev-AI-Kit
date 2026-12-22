@@ -35,28 +35,28 @@ const TRAFFIC_LENS_PROCESS_SWITCHES = [
   {
     "process": "language_server_windows_x64.exe",
     "label": "反重力 AI 后端",
-    "enabled": false,
+    "enabled": true,
     "policy": "🤖 AI 专用",
-    "bypassCN": false
+    "bypassCN": true
   },
   {
     "process": "language_server.exe",
     "label": "反重力 AI 后端 (新版)",
-    "enabled": false,
+    "enabled": true,
     "policy": "🤖 AI 专用",
-    "bypassCN": false
+    "bypassCN": true
   },
   {
     "process": "claude.exe",
     "label": "Claude Code",
-    "enabled": false,
+    "enabled": true,
     "policy": "🤖 AI 专用",
     "bypassCN": false
   },
   {
     "process": "codex.exe",
     "label": "Codex CLI",
-    "enabled": false,
+    "enabled": true,
     "policy": "🤖 AI 专用",
     "bypassCN": false
   },
@@ -272,7 +272,7 @@ function main(config, profileName) {
     {
       name: GROUP_FALLBACK,
       type: "select",
-      proxies: [GROUP_AI, GROUP_PROXY, "DIRECT"],
+      proxies: [GROUP_AI, GROUP_PROXY],
     },
   ];
 
@@ -327,6 +327,22 @@ function main(config, profileName) {
         `https://8.8.8.8/dns-query#${GROUP_PROXY}`,
       ],
       "+.gstatic.cn": [
+        `https://1.1.1.1/dns-query#${GROUP_AI}`,
+        `https://8.8.8.8/dns-query#${GROUP_PROXY}`,
+      ],
+      "+.openai.cn": [
+        `https://1.1.1.1/dns-query#${GROUP_AI}`,
+        `https://8.8.8.8/dns-query#${GROUP_PROXY}`,
+      ],
+      "+.anthropic.cn": [
+        `https://1.1.1.1/dns-query#${GROUP_AI}`,
+        `https://8.8.8.8/dns-query#${GROUP_PROXY}`,
+      ],
+      "+.claude.cn": [
+        `https://1.1.1.1/dns-query#${GROUP_AI}`,
+        `https://8.8.8.8/dns-query#${GROUP_PROXY}`,
+      ],
+      "+.gemini.cn": [
         `https://1.1.1.1/dns-query#${GROUP_AI}`,
         `https://8.8.8.8/dns-query#${GROUP_PROXY}`,
       ],
@@ -442,7 +458,21 @@ function main(config, profileName) {
     }
   }
 
-  // (1.6) Traffic Lens 单进程代理开关（默认全部关闭，开启后严格锁定到所选固定节点）
+  // (1.55) 用户自定义直连域名与服务器 IP（置于单进程硬锁之前，确保明确批准的特例始终直连）
+  for (const domain of USER_DIRECT_DOMAINS) {
+    if (domain && typeof domain === "string") {
+      rules.push(`DOMAIN-SUFFIX,${domain.trim()},DIRECT`);
+    }
+  }
+  for (const ip of USER_DIRECT_IPS) {
+    if (ip && typeof ip === "string") {
+      const cidr = ip.includes("/") ? ip.trim() : `${ip.trim()}/32`;
+      const kind = cidr.includes(":") ? "IP-CIDR6" : "IP-CIDR";
+      rules.push(`${kind},${cidr},DIRECT,no-resolve`);
+    }
+  }
+
+  // (1.6) Traffic Lens 单进程代理开关（核心 AI 进程默认锁定 AI 专用，其余默认关闭）
   for (const sw of TRAFFIC_LENS_PROCESS_SWITCHES) {
     if (!sw || !sw.enabled || !sw.process || typeof sw.process !== "string") {
       continue;
@@ -456,20 +486,6 @@ function main(config, profileName) {
       );
     } else {
       rules.push(`PROCESS-NAME,${proc},${target}`);
-    }
-  }
-
-  // (2) 用户自定义直连域名与服务器 IP
-  for (const domain of USER_DIRECT_DOMAINS) {
-    if (domain && typeof domain === "string") {
-      rules.push(`DOMAIN-SUFFIX,${domain.trim()},DIRECT`);
-    }
-  }
-  for (const ip of USER_DIRECT_IPS) {
-    if (ip && typeof ip === "string") {
-      const cidr = ip.includes("/") ? ip.trim() : `${ip.trim()}/32`;
-      const kind = cidr.includes(":") ? "IP-CIDR6" : "IP-CIDR";
-      rules.push(`${kind},${cidr},DIRECT,no-resolve`);
     }
   }
 
@@ -683,6 +699,26 @@ function main(config, profileName) {
   }
   for (const d of aiDomains) {
     rules.push(`DOMAIN-SUFFIX,${d},${GROUP_AI}`);
+  }
+  // 高区分度 AI 关键词提前截胡（防 .cn 新马甲域名撞入下方直连规则，避开 ai/gpt/mcp/google 等易误伤短词）
+  const aiKeywords = [
+    "anthropic",
+    "claude",
+    "openai",
+    "chatgpt",
+    "oaiusercontent",
+    "oaistatic",
+    "antigravity",
+    "gemini",
+    "deepmind",
+    "googleapis",
+    "gstatic",
+    "githubcopilot",
+    "statsig",
+    "arkoselabs",
+  ];
+  for (const kw of aiKeywords) {
+    rules.push(`DOMAIN-KEYWORD,${kw},${GROUP_AI}`);
   }
   rules.push(
     `GEOSITE,openai,${GROUP_AI}`,

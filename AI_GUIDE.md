@@ -12,7 +12,7 @@
 
 1. **核心组件**
    - 定制版客户端：`bin/clash-verge.exe`（基于官方 Clash Verge Rev `v2.6.0` / commit `a5f58a7f5a95eb59cba5e6b7bbe3bb858185c8fd`，内核 Mihomo Meta）。
-   - 全局分流脚本：`config/Script.js`（当前共 **374 条规则**，无外部 `rule-providers` 依赖，仅使用内核自带 `geosite.dat` / `geoip.dat`）。
+   - 全局分流脚本：`config/Script.js`（当前共 **392 条规则**，无外部 `rule-providers` 依赖，仅使用内核自带 `geosite.dat` / `geoip.dat`）。
    - 内置「透 视」面板（路由 `/traffic-lens`）：实时分类（15 个预设分组）、筛选记忆（`localStorage` key `clash-verge:traffic-lens:recorder:v1` / `clash-verge:traffic-lens:filters:v1`）、一键写入规则、单进程锁定开关（默认全 `OFF`）。
    - 后台监控与审计录制（挂载在 `src/pages/_layout.tsx`）：
      - `useLongTrafficMonitor()`：监控 `>= 30s` 且 `>= 50MB` 的非 `DIRECT` 活跃连接。
@@ -104,16 +104,16 @@
    - **严格遵守规则优先级（从上到下）**：
      1. 本地回环与局域网直连
      2. `TRAFFIC_LENS_RULES`（透视面板自定义规则）
-     3. `TRAFFIC_LENS_PROCESS_SWITCHES`（单进程锁定开关，默认全 `false`；`bypassCN: true` 时使用 `AND,((PROCESS-NAME,...),(NOT,((GEOSITE,cn))),(NOT,((GEOIP,CN))))`）
-     4. 用户自定义直连域名 / IP（`USER_DIRECT_DOMAINS` / `USER_DIRECT_IPS`）
+     3. 用户自定义直连域名 / IP（`USER_DIRECT_DOMAINS` / `USER_DIRECT_IPS`，置于进程硬锁之前，确保明确批准的特例始终直连）
+     4. `TRAFFIC_LENS_PROCESS_SWITCHES`（默认开启 4 个核心 AI 进程：`claude.exe`/`codex.exe` 无条件锁 `🤖 AI 专用`，`language_server*.exe` 开启 `bypassCN: true` 使用 `AND,((PROCESS-NAME,...),(NOT,((GEOSITE,cn))),(NOT,((GEOIP,CN))))`；其余 9 个保持 `false`）
      5. 国外流媒体（**必须在 `GEOSITE,google` 之前**，确保 YouTube 走流媒体组）
      6. 大体积 AI 模型/仓库下载（如 `huggingface.co`、`hf.co`，**必须在 `GEOSITE,category-ai-!cn` 之前**）
-     7. AI 服务 / 反重力 / Google 登录认证 / 风控遥测 / VS Code AI / 海外 MCP（**必须在 `DOMAIN-SUFFIX,cn` 和 `GEOSITE,cn` 之前**，含 Google 核心 IP 段兜底）
+     7. AI 服务 / 反重力 / Google 登录认证 / 风控遥测 / VS Code AI / 海外 MCP + **14 条高区分度 `DOMAIN-KEYWORD` 截胡**（**必须在 `DOMAIN-SUFFIX,cn` 和 `GEOSITE,cn` 之前**，含 Google 核心 IP 段兜底）
      8. 海外开发仓库与下载源（`GROUP_DOWNLOAD`）
      9. 海外社交与 IP 检测（`GROUP_PROXY`）
      10. 国内云厂商、开发镜像站、常用国内站点（`DIRECT`）
      11. `GEOSITE,cn,DIRECT` 与 `GEOIP,CN,DIRECT`
-     12. `MATCH,🎯 漏网之鱼`（默认指向 `🤖 AI 专用`）
+     12. `MATCH,🎯 漏网之鱼`（策略组仅含 `[🤖 AI 专用, 🌐 通用代理]`，**已移除 `DIRECT`**，默认指向 `🤖 AI 专用`）
    - 同步更新 `fake-ip-filter`（仅国内确认直连的域名/CDN，**禁止加 `"*.cn"`**）。
 4. **改完必须验证**
    - 运行 `node --check "<Script.js>"` 检查语法。
