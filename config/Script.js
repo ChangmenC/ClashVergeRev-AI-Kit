@@ -346,6 +346,13 @@ function main(config, profileName) {
         `https://1.1.1.1/dns-query#${GROUP_AI}`,
         `https://8.8.8.8/dns-query#${GROUP_PROXY}`,
       ],
+      "+.steamcontent.com": ["223.5.5.5", "119.29.29.29"],
+      "+.steamserver.net": ["223.5.5.5", "119.29.29.29"],
+      "clientconfig.akamai.steamstatic.com": ["223.5.5.5", "119.29.29.29"],
+      "clientconfig.fastly.steamstatic.com": ["223.5.5.5", "119.29.29.29"],
+      "client-update.fastly.steamstatic.com": ["223.5.5.5", "119.29.29.29"],
+      "client-update.akamai.steamstatic.com": ["223.5.5.5", "119.29.29.29"],
+      "geosite:steam@cn": ["223.5.5.5", "119.29.29.29"],
       "geosite:cn": ["223.5.5.5", "119.29.29.29"],
     },
     "fallback-filter": {
@@ -399,6 +406,20 @@ function main(config, profileName) {
       "*.xiaohongshu.com",
       "*.xhscdn.com",
       "*.feishu.cn",
+      "*.steamcontent.com",
+      "*.steamserver.net",
+      "clientconfig.akamai.steamstatic.com",
+      "clientconfig.fastly.steamstatic.com",
+      "client-update.fastly.steamstatic.com",
+      "client-update.akamai.steamstatic.com",
+      "*.dl.steam.clngaa.com",
+      "dl.steam.clngaa.com",
+      "*.pphimalayanrt.com",
+      "*.queniuqe.com",
+      "st.dl.eccdnx.com",
+      "st.dl.bscstorage.net",
+      "st.dl.pinyuncloud.com",
+      "steampipe.akamaized.net",
       "localhost.ptlogin2.qq.com",
       ...USER_DIRECT_DOMAINS.map((d) => (d.includes("*") ? d : `*.${d}`)),
       ...USER_DIRECT_DOMAINS,
@@ -807,7 +828,6 @@ function main(config, profileName) {
     "bsky.app",
     "deepl.com",
     "crisp.chat",
-    "steamstatic.com",
     "login.live.com",
     "catalog.gamepass.com",
     "xboxlive.com",
@@ -818,6 +838,39 @@ function main(config, profileName) {
   for (const d of generalProxyDomains) {
     rules.push(`DOMAIN-SUFFIX,${d},${GROUP_PROXY}`);
   }
+
+  // (5.6) Steam 精准分流：仅商店 / 市场 / 社区与前端静态资源走通用代理，下载与更新留给下方 (6) 直连
+  const steamProxyDomains = [
+    "store.steampowered.com",
+    "checkout.steampowered.com",
+    "help.steampowered.com",
+    "login.steampowered.com",
+    "store.akamai.steamstatic.com",
+    "store.fastly.steamstatic.com",
+    "store.cloudflare.steamstatic.com",
+    "community.steamstatic.com",
+    "community.akamai.steamstatic.com",
+    "community.fastly.steamstatic.com",
+    "community.cloudflare.steamstatic.com",
+    "shared.steamstatic.com",
+    "shared.akamai.steamstatic.com",
+    "shared.fastly.steamstatic.com",
+    "shared.cloudflare.steamstatic.com",
+    "avatars.steamstatic.com",
+    "avatars.akamai.steamstatic.com",
+    "avatars.fastly.steamstatic.com",
+    "avatars.cloudflare.steamstatic.com",
+    "clan.akamai.steamstatic.com",
+    "clan.fastly.steamstatic.com",
+    "clan.cloudflare.steamstatic.com",
+    "video.akamai.steamstatic.com",
+    "video.fastly.steamstatic.com",
+  ];
+  rules.push(`DOMAIN-SUFFIX,steamcommunity.com,${GROUP_PROXY}`);
+  for (const d of steamProxyDomains) {
+    rules.push(`DOMAIN,${d},${GROUP_PROXY}`);
+  }
+  rules.push("DOMAIN,disabled.invalid,REJECT");
 
   // (6) 国内云厂商、开发镜像站、常用国内站点（直连，含 SSH 22 端口）
   const directDomains = [
@@ -939,6 +992,22 @@ function main(config, profileName) {
     "ops-gx.nvidia.com",
     "t1.kakaocdn.net",
     "stat.tiara.kakao.com",
+    // Steam 下载 / 客户端更新 / CM 调度 / 大陆 CDN 直连（位于 (5.6) 商店/市场代理规则之后）
+    "steamcontent.com",
+    "steamserver.net",
+    "steam-chat.com",
+    "steamconnecttest.com",
+    "steamstatic.com",
+    "steampowered.com",
+    "steampipe.akamaized.net",
+    "steampipe-kr.akamaized.net",
+    "steampipe-partner.akamaized.net",
+    "st.dl.eccdnx.com",
+    "st.dl.bscstorage.net",
+    "st.dl.pinyuncloud.com",
+    "dl.steam.clngaa.com",
+    "pphimalayanrt.com",
+    "queniuqe.com",
     "cn",
   ];
   for (const d of directDomains) {
@@ -947,6 +1016,7 @@ function main(config, profileName) {
   rules.push("PROCESS-NAME,QQ.exe,DIRECT", "PROCESS-NAME,Weixin.exe,DIRECT");
 
   // (7) 国内域名与国内 IP 兜底直连（确保未列出的国内站点、国内云 SSH 22、国内 MCP 均直连）
+  rules.push("GEOSITE,steam@cn,DIRECT");
   rules.push("GEOSITE,cn,DIRECT");
   rules.push("GEOIP,CN,DIRECT");
 

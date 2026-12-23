@@ -12,7 +12,7 @@
 
 1. **核心组件**
    - 定制版客户端：`bin/clash-verge.exe`（基于官方 Clash Verge Rev `v2.6.0` / commit `a5f58a7f5a95eb59cba5e6b7bbe3bb858185c8fd`，内核 Mihomo Meta）。
-   - 全局分流脚本：`config/Script.js`（当前共 **408 条规则**，无外部 `rule-providers` 依赖，仅使用内核自带 `geosite.dat` / `geoip.dat`）。
+   - 全局分流脚本：`config/Script.js`（当前共 **449 条规则**，无外部 `rule-providers` 依赖，仅使用内核自带 `geosite.dat` / `geoip.dat`）。
    - 内置「透 视」面板（路由 `/traffic-lens`）：实时分类（15 个预设分组）、筛选记忆（`localStorage` key `clash-verge:traffic-lens:recorder:v1` / `clash-verge:traffic-lens:filters:v1`）、一键写入规则、单进程锁定开关（默认全 `OFF`）。
    - 后台监控与审计录制（挂载在 `src/pages/_layout.tsx`）：
      - `useLongTrafficMonitor()`：监控 `>= 30s` 且 `>= 50MB` 的非 `DIRECT` 活跃连接。
