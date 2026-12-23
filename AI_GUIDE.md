@@ -109,20 +109,59 @@
      5. 国外流媒体（**必须在 `GEOSITE,google` 之前**，确保 YouTube 走流媒体组）
      6. 大体积 AI 模型/仓库下载（如 `huggingface.co`、`hf.co`，**必须在 `GEOSITE,category-ai-!cn` 之前**）
      7. AI 服务 / 反重力 / Google 登录认证 / 风控遥测 / VS Code AI / 海外 MCP + **14 条高区分度 `DOMAIN-KEYWORD` 截胡**（**必须在 `DOMAIN-SUFFIX,cn` 和 `GEOSITE,cn` 之前**，含 Google 核心 IP 段兜底）
-     8. 海外开发仓库与下载源（`GROUP_DOWNLOAD`）
-     9. 海外社交与 IP 检测（`GROUP_PROXY`）
-     10. 国内云厂商、开发镜像站、常用国内站点（`DIRECT`）
-     11. `GEOSITE,cn,DIRECT` 与 `GEOIP,CN,DIRECT`
-     12. `MATCH,🎯 漏网之鱼`（策略组仅含 `[🤖 AI 专用, 🌐 通用代理]`，**已移除 `DIRECT`**，默认指向 `🤖 AI 专用`）
-   - 同步更新 `fake-ip-filter`（仅国内确认直连的域名/CDN，**禁止加 `"*.cn"`**）。
+     8. 海外开发仓库、IDE/Adobe/Blender/Unity 安装包、OneDrive/Dropbox 等低倍率下载（`📥 海外下载`）
+     9. 各大游戏平台下载 CDN（Epic / Xbox / MS Store / EA / Ubisoft / Battle.net / Riot / Rockstar / PS / Nintendo / GOG）优先 `DIRECT`
+     10. 海外社交与海外生产力工具（Notion / Figma / Obsidian / Linear / Atlassian / Canva / Postman / Vercel / Slack / Zoom / JetBrains / Adobe 等）→ `🌐 通用代理`
+     11. Steam 商店 / 市场 / 社区精准代理（`🌐 通用代理`）+ `disabled.invalid` → `REJECT`
+     12. `GEOSITE,category-games@cn,DIRECT` 与 `GEOSITE,epicgames/ea/ubisoft/blizzard/riot` → `🌐 通用代理`
+     13. 国内云厂商、开发镜像站、国内办公/网盘（WPS/飞书/语雀/Apifox/阿里云盘/百度网盘）、NVIDIA 驱动下载、Steam 下载兜底、`QQ.exe`/`Weixin.exe` → `DIRECT`
+     14. `GEOSITE,steam@cn` / `microsoft@cn` / `apple-cn` / `cn` 与 `GEOIP,CN` → `DIRECT`
+     15. `MATCH,🎯 漏网之鱼`（策略组仅含 `[🤖 AI 专用, 🌐 通用代理]`，**已移除 `DIRECT`**，默认指向 `🤖 AI 专用`）
+   - 同步更新 `fake-ip-filter`（仅国内确认直连的域名/CDN 与游戏下载 CDN，**禁止加 `"*.cn"`**）。
 4. **改完必须验证**
    - 运行 `node --check "<Script.js>"` 检查语法。
    - 用 `verge-mihomo.exe -t` 校验最终生成配置，确认 `test is successful`。
    - 让用户在 Clash Verge Rev 中点击重载配置（并确认 `traffic-lens` 正常显示分类与规则命中）。
+5. **主动提醒是否共建规则库（仅提醒询问，严禁未经同意自动提交）**
+   - 如果本次新增的规则属于**通用、无个人隐私**的公共域名（新 AI/MCP、游戏平台下载 CDN、常用生产力工具、系统/驱动/OCSP 遥测、误报修复等），在收尾时**主动用一句话询问用户**是否愿意通过 **GitHub Issue** 或 **PR** 补充到 `https://github.com/ChangmenC/ClashVergeRev-AI-Kit`。
 
 ---
 
-## 四、故障排查手册（踩过的坑）
+## 四、社区共建：主动提醒提交 Issue / PR 补充规则库
+
+如果你和你的用户发现了新的**通用**分流规则，按以下流程协助用户共建：
+
+1. **何时主动提醒用户**
+   - 每次分析日志、修复漏网之鱼或消除误报并验证 `verge-mihomo.exe -t` 通过后，若新规则对**其他开发者也有普遍价值**（如：AI/MCP 新域名、Steam/Epic/Xbox/EA/Ubisoft/战网等新下载 CDN、常见 IDE/设计/办公/云盘域名、NVIDIA/Windows/OCSP 后台域名），请**主动询问用户**：
+     > *“这次新补的几条规则（如 `xxx`）属于通用规则，需要我帮你整理成脱敏的 GitHub Issue / PR，提交到 `ChangmenC/ClashVergeRev-AI-Kit` 一起完善规则库吗？”*
+   - **严格 opt-in**：用户同意后再协助整理内容或发起 PR/Issue；**绝不**在未经确认的情况下自动提交。
+
+2. **提交前隐私红线自检表（必须 0 命中）**
+   - [ ] 无个人订阅 URL、节点域名、节点 IP、UUID、密码或 Token
+   - [ ] 无原始完整 `.jsonl` 日志文件或 `config.yaml` / `profiles.yaml`
+   - [ ] 无个人私密浏览站点、非通用小众网站或公司内网/私有云域名/IP
+   - [ ] 仅包含：通用域名 / 规则类型 / 目标策略组 / 简要用途说明
+   - [ ] 已通过 `node --check` 与 `verge-mihomo.exe -t` 校验
+
+3. **Issue / PR 标准模板（可直接复制使用）**
+   ```markdown
+   ### 新增 / 修正规则分类
+   （例如：AI/MCP 新域名 / 游戏下载直连 / 生产力工具 / 系统遥测直连 / 误报修复）
+
+   ### 建议规则清单
+   - `DOMAIN-SUFFIX,example.com,目标策略组` — 简述用途与触发进程（如 `steam.exe`、`language_server.exe`）
+
+   ### 校验与脱敏确认
+   - [x] 已确认全部为通用公共域名，不含订阅、IP、日志或个人站点
+   - [x] 已通过 `node --check` 与 `verge-mihomo.exe -t` 校验
+   ```
+
+- **提交 Issue**：<https://github.com/ChangmenC/ClashVergeRev-AI-Kit/issues>
+- **提交 PR**：<https://github.com/ChangmenC/ClashVergeRev-AI-Kit/pulls>
+
+---
+
+## 五、故障排查手册（踩过的坑）
 
 | 现象 | 常见根因 | 处理方法 |
 | :--- | :--- | :--- |
@@ -140,7 +179,7 @@
 
 ---
 
-## 五、关于 `ATT` 与 `HOME` 节点后缀的常识
+## 六、关于 `ATT` 与 `HOME` 节点后缀的常识
 
 - **`ATT`（如 `US01-ATT`）**：指走 AT&T（美国大型宽带运营商）住宅网络的线路，通常是更受认可的真实 ISP 住宅出口。
 - **`HOME`（如 `US02-HOME`）**：通常指普通美国家庭宽带（未细分运营商）。
@@ -148,7 +187,7 @@
 
 ---
 
-## 六、源码重新编译
+## 七、源码重新编译
 
 详见 [`source-patch/PATCH_SUMMARY.md`](./source-patch/PATCH_SUMMARY.md)。核心环境：`rustc >= 1.100`、`node >= 22`、`pnpm.cmd`，命令：
 
@@ -160,7 +199,7 @@ pnpm.cmd exec tauri build --no-bundle -- --profile fast-release
 
 ---
 
-## 七、回滚方案
+## 八、回滚方案
 
 1. 退出 Clash Verge Rev 客户端。
 2. 删除或改名 `<安装目录>\clash-verge.exe`，将 `<安装目录>\clash-verge.exe.orig` 改回 `clash-verge.exe`。

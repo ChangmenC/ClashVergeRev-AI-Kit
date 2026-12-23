@@ -34,9 +34,9 @@
 | **每日网络审计日志** | Service Mode 模式下 `logs/sidecar/` **不会**落盘逐条连接详情，无法回溯排查 | 内置 `useTrafficAuditRecorder()` 自动按日录制 `vpn_state` / `alert` / `conn` JSONL（每 5s/50 行/`beforeunload` 刷盘）+ 配套零依赖分析脚本 `tools/analyze-traffic-logs.mjs` |
 | **DNS 与 Sniffer 加固** | 依赖订阅自带配置，常见单组 `fallback` 挂死拖垮全局 DNS、或误加 `*.cn` 导致 `google.cn` 异常 | **双组 `dns.fallback`**（`#🤖 AI 专用` + `#🌐 通用代理`）+ 显式 `nameserver-policy`（`geosite:cn` 走国内、`+.google.cn`/`googleapis.cn`/`gstatic.cn` 走海外）+ **45 条 `fake-ip-filter`（含 `geosite:cn`，严禁 `*.cn`）** + 显式开启 `sniffer` |
 | **假节点与公告清洗** | 订阅里的 `1.1.1.1` 假节点、剩余流量/到期提示节点直接混在代理列表里 | 直接从 `config.proxies` 清洗掉假服务器与公告/教程节点，下拉列表干净清爽 |
-| **开发 / 流媒体 / 国内体验** | 无针对性分层：YouTube 常和 AI 共用节点、大模型权重常误烧高价流量、国内站或 SSH 易误代理 | 阿里云/腾讯云/SSH 22 端口/国内镜像/B站/抖音/小红书**全直连**；YouTube/Netflix/Disney+ 独立走 `🎬 流媒体`；`huggingface.co`/`hf.co` 与 GitHub/npm/PyPI 提前走低倍率 `📥 海外下载` |
+| **开发 / 流媒体 / 游戏 / 生产力体验** | 无针对性分层：YouTube 常和 AI 共用节点、游戏下载与大模型权重常误烧高价流量、国内站或 SSH 易误代理 | 阿里云/腾讯云/SSH 22/国内镜像/B站/抖音/小红书/WPS/飞书/语雀/网盘/NVIDIA 驱动**全直连**；YouTube/Netflix 走 `🎬 流媒体`；**Steam/Epic/Xbox/EA/Ubisoft/战网/Riot 等全平台「商店代理、下载直连」**；JetBrains/Adobe/Blender/Unity 安装包与 `huggingface.co` 走低倍率 `📥 海外下载`；Notion/Figma/Obsidian/Postman/Vercel 等走 `🌐 通用代理` |
 | **企业 VPN 兼容静默采集** | 无（与 Cisco AnyConnect 等全隧道 VPN 并开 TUN 会直接打架） | 提供独立便携工具 `tools/silent-net-recorder/`：不接管代理/TUN，不与企业全局 VPN 冲突，仅静默采集 DNS/TCP 连接与进程画像，内置 **20s 看门狗自愈**与 `%~dp0` 相对路径启动器 |
-| **AI 托管运维 & 安全回滚** | 全靠用户自己查文档改 YAML | 随包附带 [`AI_GUIDE.md`](./AI_GUIDE.md) 完整运维手册与 [`README.md`](./README.md) 复制即用提示词，朋友可直接让 AI 接手部署与每日规则迭代；保留 `clash-verge.exe.orig` 可随时一键回滚官方原版 |
+| **AI 托管运维 & 社区共建** | 全靠用户自己查文档改 YAML | 随包附带 [`AI_GUIDE.md`](./AI_GUIDE.md) 完整运维手册与 [`README.md`](./README.md) 复制即用提示词，AI 可接手部署、每日规则迭代，并在发现通用新规则时**提醒用户脱敏提交 Issue / PR 共建规则库**；保留 `clash-verge.exe.orig` 可随时一键回滚官方原版 |
 
 ---
 
