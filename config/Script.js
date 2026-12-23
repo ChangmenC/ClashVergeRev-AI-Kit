@@ -353,6 +353,21 @@ function main(config, profileName) {
       "client-update.fastly.steamstatic.com": ["223.5.5.5", "119.29.29.29"],
       "client-update.akamai.steamstatic.com": ["223.5.5.5", "119.29.29.29"],
       "geosite:steam@cn": ["223.5.5.5", "119.29.29.29"],
+      "+.epicgamescdn.com": ["223.5.5.5", "119.29.29.29"],
+      "epicgames-download1.akamaized.net": ["223.5.5.5", "119.29.29.29"],
+      "download.epicgames.com": ["223.5.5.5", "119.29.29.29"],
+      "fastly-download.epicgames.com": ["223.5.5.5", "119.29.29.29"],
+      "+.dl.delivery.mp.microsoft.com": ["223.5.5.5", "119.29.29.29"],
+      "assets1.xboxlive.com": ["223.5.5.5", "119.29.29.29"],
+      "assets2.xboxlive.com": ["223.5.5.5", "119.29.29.29"],
+      "dlassets.xboxlive.com": ["223.5.5.5", "119.29.29.29"],
+      "xvcf1.xboxlive.com": ["223.5.5.5", "119.29.29.29"],
+      "origin-a.akamaihd.net": ["223.5.5.5", "119.29.29.29"],
+      "blzddist1-a.akamaihd.net": ["223.5.5.5", "119.29.29.29"],
+      "+.riotcdn.net": ["223.5.5.5", "119.29.29.29"],
+      "+.dl.playstation.net": ["223.5.5.5", "119.29.29.29"],
+      "geosite:category-games@cn": ["223.5.5.5", "119.29.29.29"],
+      "geosite:microsoft@cn": ["223.5.5.5", "119.29.29.29"],
       "geosite:cn": ["223.5.5.5", "119.29.29.29"],
     },
     "fallback-filter": {
@@ -420,6 +435,33 @@ function main(config, profileName) {
       "st.dl.bscstorage.net",
       "st.dl.pinyuncloud.com",
       "steampipe.akamaized.net",
+      "*.epicgamescdn.com",
+      "epicgames-download1.akamaized.net",
+      "download.epicgames.com",
+      "download2.epicgames.com",
+      "download3.epicgames.com",
+      "download4.epicgames.com",
+      "fastly-download.epicgames.com",
+      "cdn1.epicgames.com",
+      "cdn2.epicgames.com",
+      "*.dl.delivery.mp.microsoft.com",
+      "assets1.xboxlive.com",
+      "assets2.xboxlive.com",
+      "dlassets.xboxlive.com",
+      "dlassets2.xboxlive.com",
+      "xvcf1.xboxlive.com",
+      "xvcf2.xboxlive.com",
+      "origin-a.akamaihd.net",
+      "eaassets-a.akamaihd.net",
+      "*.cdn.ea.com",
+      "*.cdn.ubi.com",
+      "ubistatic-a.akamaihd.net",
+      "blzddist1-a.akamaihd.net",
+      "blzddist2-a.akamaihd.net",
+      "blzddist3-a.akamaihd.net",
+      "blzddistkr1-a.akamaihd.net",
+      "*.riotcdn.net",
+      "*.dl.playstation.net",
       "localhost.ptlogin2.qq.com",
       ...USER_DIRECT_DOMAINS.map((d) => (d.includes("*") ? d : `*.${d}`)),
       ...USER_DIRECT_DOMAINS,
@@ -802,6 +844,67 @@ function main(config, profileName) {
     rules.push(`DOMAIN-SUFFIX,${d},${GROUP_DOWNLOAD}`);
   }
 
+  // (5.45) 各大游戏平台下载 CDN 优先直连（位于 (5.5) 通用代理 xboxlive.com 及游戏平台 GEOSITE 之前）
+  const gameDownloadDirectDomains = [
+    // Epic Games
+    "epicgames-download1.akamaized.net",
+    "download.epicgames.com",
+    "download2.epicgames.com",
+    "download3.epicgames.com",
+    "download4.epicgames.com",
+    "fastly-download.epicgames.com",
+    "epicgamescdn.com",
+    "cdn1.epicgames.com",
+    "cdn2.epicgames.com",
+    // Xbox / Microsoft Store / Windows Update
+    "assets1.xboxlive.com",
+    "assets2.xboxlive.com",
+    "dlassets.xboxlive.com",
+    "dlassets2.xboxlive.com",
+    "d1.xboxlive.com",
+    "d2.xboxlive.com",
+    "xvcf1.xboxlive.com",
+    "xvcf2.xboxlive.com",
+    "delivery.mp.microsoft.com",
+    "windowsupdate.com",
+    // EA / Origin
+    "origin-a.akamaihd.net",
+    "eaassets-a.akamaihd.net",
+    "lvlt.cdn.ea.com",
+    "akamai.cdn.ea.com",
+    "ssl-lvlt.cdn.ea.com",
+    // Ubisoft Connect
+    "uplaypc-s-ubisoft.cdn.ubi.com",
+    "ubistatic-a.akamaihd.net",
+    "cdn.ubi.com",
+    // Battle.net / Blizzard
+    "blzddist1-a.akamaihd.net",
+    "blzddist2-a.akamaihd.net",
+    "blzddist3-a.akamaihd.net",
+    "blzddistkr1-a.akamaihd.net",
+    "level3.blizzard.com",
+    "cdn.blz-contentstack.com",
+    "battle.net.cn",
+    "battlenet.com.cn",
+    // Riot Games
+    "l3cdn.riotgames.com",
+    "riotgamespatcher-a.akamaihd.net",
+    "riotgamespatcher-a.akamaized.net",
+    "riotcdn.net",
+    // Rockstar
+    "patches.rockstargames.com",
+    "gamedownloads-rockstargames-com.akamaized.net",
+    // PlayStation / Nintendo / GOG
+    "dl.playstation.net",
+    "atum.hac.lp1.d4c.nintendo.net",
+    "ctest-dl.lp1.ctest.srv.nintendo.net",
+    "gog-cdn-fastly.gog.com",
+    "gog-cdn-l3.gog.com",
+  ];
+  for (const d of gameDownloadDirectDomains) {
+    rules.push(`DOMAIN-SUFFIX,${d},DIRECT`);
+  }
+
   // (5.5) 明确归入通用代理的海外社交、IP 检测、DoH、Office 接口（减少污染漏网之鱼）
   rules.push(
     `GEOSITE,twitter,${GROUP_PROXY}`,
@@ -871,6 +974,18 @@ function main(config, profileName) {
     rules.push(`DOMAIN,${d},${GROUP_PROXY}`);
   }
   rules.push("DOMAIN,disabled.invalid,REJECT");
+
+  // (5.65) 各大游戏平台大陆可直连下载域名（位于 Steam 商店代理规则之后）
+  rules.push("GEOSITE,category-games@cn,DIRECT");
+
+  // (5.66) 各大游戏平台商店 / 登录 / 社区走通用代理（下载 CDN 已在 (5.45) 提前直连）
+  rules.push(
+    `GEOSITE,epicgames,${GROUP_PROXY}`,
+    `GEOSITE,ea,${GROUP_PROXY}`,
+    `GEOSITE,ubisoft,${GROUP_PROXY}`,
+    `GEOSITE,blizzard,${GROUP_PROXY}`,
+    `GEOSITE,riot,${GROUP_PROXY}`
+  );
 
   // (6) 国内云厂商、开发镜像站、常用国内站点（直连，含 SSH 22 端口）
   const directDomains = [
@@ -1017,6 +1132,7 @@ function main(config, profileName) {
 
   // (7) 国内域名与国内 IP 兜底直连（确保未列出的国内站点、国内云 SSH 22、国内 MCP 均直连）
   rules.push("GEOSITE,steam@cn,DIRECT");
+  rules.push("GEOSITE,microsoft@cn,DIRECT");
   rules.push("GEOSITE,cn,DIRECT");
   rules.push("GEOIP,CN,DIRECT");
 

@@ -37,7 +37,7 @@
    - `ChatGPT.exe` / `Antigravity.exe` 等内置浏览器桌面壳访问**明确规则命中且不含 AI/Google/认证遥测关键词**的普通网站（如 QQ 音乐、微信登录、Figma）自动归入 `浏览器 · 其他网页`，不再误拉红色 `🚨 AI风险`；而 AI 域名直连、空规则 `mode=direct` 及纯 CLI/后端进程（`claude.exe` / `codex.exe` / `language_server*.exe`）直连依然 100% 飙红告警。
    - 顶部红色 AI 风险横幅新增 **`清空历史`** 快捷按钮。
 
-### B. 加固版分流脚本（`config/Script.js`，449 条规则）
+### B. 加固版分流脚本（`config/Script.js`，502 条规则）
 
 1. **零自动切换防风控**：5 个策略组全部为纯 `select`（`🤖 AI 专用`、`🎬 流媒体`、`🌐 通用代理`、`📥 海外下载`、`🎯 漏网之鱼`），彻底去除 `url-test` / `fallback` 自动测速乱跳 IP。
 2. **节点清洗**：直接从 `config.proxies` 剔除假服务器（`1.1.1.1` 等）与公告/到期信息节点；`🤖 AI 专用` 严格排除港/澳/俄/乌/印/中/白俄/朝/伊/古/叙/委与 `DIRECT`，修复正则边界碰撞问题，并将 `US*-ATT` / `US*-HOME` 等美国家宽节点置顶。
@@ -69,6 +69,10 @@
    - 移除原本笼统的 `DOMAIN-SUFFIX,steamstatic.com,🌐 通用代理`。
    - **仅商店 / 市场 / 社区与前端静态资源走 `🌐 通用代理`**（`steamcommunity.com`、`store`/`checkout`/`help`/`login.steampowered.com` 及 `store`/`community`/`shared`/`avatars`/`clan`/`video` 的 `steamstatic.com` 子域）。
    - **游戏下载 / 客户端更新 / CM 调度 / 大陆 CDN 全部 `DIRECT` 直连**（`steamcontent.com`、`steamserver.net`、`steam-chat.com`、`steamconnecttest.com`、`steamstatic.com` / `steampowered.com` 兜底、`steampipe*.akamaized.net`、`dl.steam.clngaa.com`、`pphimalayanrt.com`、`queniuqe.com`、`GEOSITE,steam@cn,DIRECT`），并在 `dns.nameserver-policy` 与 `fake-ip-filter` 同步放行，确保拿到最近的大陆满速下载节点；同时将 `disabled.invalid` 设为 `REJECT`。
+10. **2026-12-23 全平台游戏商店/下载精准分离（449 → 502 条）**：
+    - 提前直连 **Epic Games、Xbox / Microsoft Store / Windows Update、EA / Origin、Ubisoft Connect、Battle.net / Blizzard、Riot Games、Rockstar、PlayStation、Nintendo、GOG** 的 46 个下载 CDN 域名，并同步加入 `dns.nameserver-policy` 与 `fake-ip-filter`。
+    - 补充 `GEOSITE,category-games@cn,DIRECT` 与 `GEOSITE,microsoft@cn,DIRECT`（含国内 DNS 策略）。
+    - 上述下载规则生效后，将 `GEOSITE,epicgames/ea/ubisoft/blizzard/riot` 的商店、登录与社区统一归入 `🌐 通用代理`，不再蹭 `🤖 AI 专用` 家宽流量。
 
 ### C. 便携版辅助工具（`tools/`）
 
