@@ -3,19 +3,24 @@ import { describe, expect, it } from 'vitest'
 import {
   buildClashRule,
   classifyTrafficConnection,
+  DEFAULT_FAILOVER_CONFIG,
   DEFAULT_PROCESS_SWITCHES,
   extractRootDomain,
+  FAILOVER_CONFIG_END,
+  FAILOVER_CONFIG_START,
   formatDuration,
   LARGE_TRAFFIC_THRESHOLD_BYTES,
   loadTrafficLensFilters,
   matchesProcessName,
   matchesRule,
   mergeProcessSwitches,
+  parseFailoverConfig,
   parseProcessSwitches,
   parseTrafficLensRules,
   PROCESS_SWITCHES_END,
   PROCESS_SWITCHES_START,
   removeTrafficLensRule,
+  saveFailoverConfigToScript,
   saveProcessSwitchesToScript,
   saveTrafficLensFilters,
   TRAFFIC_LENS_END,
@@ -560,6 +565,27 @@ describe('traffic-lens Script.js rule management', () => {
       { process: 'git.exe', enabled: true, policy: 'DIRECT', bypassCN: false },
     ])
     expect(parseProcessSwitches(inserted)).toHaveLength(1)
+  })
+
+  it('defaults non-AI auto-failover to OFF and round-trips Script.js cleanly', () => {
+    expect(DEFAULT_FAILOVER_CONFIG.nonAiAutoFailover).toBe(false)
+    expect(parseFailoverConfig(baseScript)).toEqual({ nonAiAutoFailover: false })
+
+    const withSwitches = `${baseScript}${PROCESS_SWITCHES_START}\nconst TRAFFIC_LENS_PROCESS_SWITCHES = [];\n${PROCESS_SWITCHES_END}\n`
+    const inserted = saveFailoverConfigToScript(withSwitches, {
+      nonAiAutoFailover: true,
+    })
+    expect(inserted).toContain(FAILOVER_CONFIG_START)
+    expect(inserted).toContain(FAILOVER_CONFIG_END)
+    expect(parseFailoverConfig(inserted)).toEqual({ nonAiAutoFailover: true })
+
+    const turnedOff = saveFailoverConfigToScript(inserted, {
+      nonAiAutoFailover: false,
+    })
+    expect(parseFailoverConfig(turnedOff)).toEqual({ nonAiAutoFailover: false })
+
+    const malformed = `${FAILOVER_CONFIG_START}\nconst TRAFFIC_LENS_FAILOVER = { bad json };\n${FAILOVER_CONFIG_END}`
+    expect(parseFailoverConfig(malformed)).toEqual({ nonAiAutoFailover: false })
   })
 })
 

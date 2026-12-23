@@ -32,13 +32,13 @@
 
 ## 核心优势速览（相比官方原版 `v2.6.0`）
 
-- **纯手动固定节点（零自动切换）+ 严格排除高危地区**：彻底去除 `url-test` 乱跳 IP 导致的 AI 封号/降智风险。
+- **纯手动固定节点（AI 始终锁死）+ 可选非 AI 容灾开关**：默认 5 个策略组全部 `select` 手动固定；「透 视」页提供默认关闭的 **`非 AI 分组自动容灾`** 开关，开启后仅 `通用代理`/`流媒体`/`海外下载` 断连自动切备，`🤖 AI 专用` 与 `🎯 漏网之鱼` 永远 100% 手动锁死。
 - **原生「透 视」分流面板**：15 类预设分组卡片（活跃/代理/直连/风险）、筛选记忆、一键加规则、13 个开发进程独立开关（默认锁定 `claude.exe`、`codex.exe`、`language_server*.exe` 核心 AI 进程，其余保持关闭）。
 - **Fail-Closed 双道铁闸防撞直连**：14 条高区分度 `DOMAIN-KEYWORD` 在 `.cn` 直连规则前截胡新 AI 马甲域名 + `🎯 漏网之鱼` 移除 `DIRECT` 选项（宁可断连绝不误直连，未知域名仍标 `⚠️ 漏网` 供 AI 每日归类）。
 - **防漏网 + 防偷跑**：`find-process-mode: always` 全量进程识别、`🎯 漏网之鱼` 默认跟 `🤖 AI 专用`、后台 `≥30s 且 >50MB` 长连接大流量提醒。
 - **DNS/Sniffer 双重加固**：双组 `dns.fallback` + `geosite:cn` / `steam@cn` / `category-games@cn` / `microsoft@cn` / `apple-cn` 与国内/游戏下载 CDN `fake-ip-filter`（严禁 `*.cn`），解决抖音卡死与 AI 断连。
 - **全平台游戏 & 生产力分流（`617` 条规则）**：Steam / Epic / Xbox / EA / Ubisoft / 战网 / Riot 等「商店走代理、下载直连」；JetBrains / Adobe / Blender / Unity 安装包与 OneDrive / Dropbox 走低倍率下载；Notion / Figma / Obsidian / Postman / Vercel / Slack / Zoom 等走通用代理不蹭 AI 家宽；WPS / 飞书 / 语雀 / 阿里云盘 / 百度网盘 / NVIDIA 驱动下载直连。
-- **日志录制 + 企业 VPN 静默采集**：内置每日 JSONL 自动录制 + 便携分析脚本 + 不与 Cisco AnyConnect 冲突的静默记录器。
+- **日志录制（无 D 盘免重编译）+ 企业 VPN 静默采集**：内置每日 JSONL 自动录制，自动适配日志目录并支持 UI **`换目录`** + 便携分析脚本 + 不与 Cisco AnyConnect 冲突的静默记录器。
 
 > **想看完整 12 维差异与优势分析？** 请直接阅读 **[`VS_OFFICIAL.md`](./VS_OFFICIAL.md)**。
 
@@ -94,7 +94,7 @@
 > 1. 是否有 `ai_risk`（AI 风险告警）
 > 2. 是否有 `>50MB` 长连接误走 AI 高价节点
 > 3. `漏网之鱼 (MATCH)` 里有哪些应该归类到 AI / 流媒体 / 下载 / 直连 的域名
-> 给我列清楚建议后，按规则优先级帮我补充到当前正在使用的 `Script.js` 中，**必须保留**我原有的 `TRAFFIC_LENS_RULES` 和 `TRAFFIC_LENS_PROCESS_SWITCHES`，改完后用 `verge-mihomo.exe -t` 验证。如果这次新发现的规则里包含**通用、无个人隐私**的公共域名/CDN（比如新 AI/MCP、游戏下载 CDN、常见生产力工具或系统遥测），也帮我整理一份脱敏清单，问我要不要提交 **GitHub Issue / PR** 补充到上游规则库。
+> 给我列清楚建议后，按规则优先级帮我补充到当前正在使用的 `Script.js` 中，**必须保留**我原有的 `TRAFFIC_LENS_RULES`、`TRAFFIC_LENS_PROCESS_SWITCHES` 和 `TRAFFIC_LENS_FAILOVER`，改完后用 `verge-mihomo.exe -t` 验证。如果这次新发现的规则里包含**通用、无个人隐私**的公共域名/CDN（比如新 AI/MCP、游戏下载 CDN、常见生产力工具或系统遥测），也帮我整理一份脱敏清单，问我要不要提交 **GitHub Issue / PR** 补充到上游规则库。
 
 ### 3. 遇到打不开网页 / 某应用异常 / 节点挂了
 

@@ -171,6 +171,17 @@ export const TRAFFIC_LENS_END = '// === TRAFFIC_LENS_RULES_END ==='
 export const PROCESS_SWITCHES_START = '// === TRAFFIC_LENS_PROCESS_SWITCHES_START ==='
 export const PROCESS_SWITCHES_END = '// === TRAFFIC_LENS_PROCESS_SWITCHES_END ==='
 
+export const FAILOVER_CONFIG_START = '// === TRAFFIC_LENS_FAILOVER_START ==='
+export const FAILOVER_CONFIG_END = '// === TRAFFIC_LENS_FAILOVER_END ==='
+
+export interface TrafficLensFailoverConfig {
+  nonAiAutoFailover: boolean
+}
+
+export const DEFAULT_FAILOVER_CONFIG: TrafficLensFailoverConfig = {
+  nonAiAutoFailover: false,
+}
+
 export interface ProcessProxySwitch {
   process: string
   label?: string
@@ -759,5 +770,76 @@ export function saveProcessSwitchesToScript(
 
   throw new Error(
     '当前全局扩展脚本缺少 TRAFFIC_LENS_PROCESS_SWITCHES 标记区块，请先更新 Script.js',
+  )
+}
+
+function getFailoverConfigBlockRegex(): RegExp {
+  return new RegExp(
+    `${escapeRegExp(FAILOVER_CONFIG_START)}[\\s\\S]*?${escapeRegExp(FAILOVER_CONFIG_END)}`,
+  )
+}
+
+export function parseFailoverConfig(
+  scriptContent: string,
+): TrafficLensFailoverConfig {
+  const match = scriptContent.match(getFailoverConfigBlockRegex())
+  if (!match) return { ...DEFAULT_FAILOVER_CONFIG }
+  const objMatch = match[0].match(
+    /const\s+TRAFFIC_LENS_FAILOVER\s*=\s*(\{[\s\S]*?\})\s*;/,
+  )
+  if (!objMatch) return { ...DEFAULT_FAILOVER_CONFIG }
+  try {
+    const parsed = JSON.parse(objMatch[1]) as Record<string, unknown>
+    return {
+      nonAiAutoFailover: Boolean(parsed?.nonAiAutoFailover),
+    }
+  } catch {
+    return { ...DEFAULT_FAILOVER_CONFIG }
+  }
+}
+
+export function saveFailoverConfigToScript(
+  scriptContent: string,
+  config: TrafficLensFailoverConfig,
+): string {
+  const clean: TrafficLensFailoverConfig = {
+    nonAiAutoFailover: Boolean(config.nonAiAutoFailover),
+  }
+
+  const block = [
+    FAILOVER_CONFIG_START,
+    `const TRAFFIC_LENS_FAILOVER = ${JSON.stringify(clean, null, 2)};`,
+    FAILOVER_CONFIG_END,
+  ].join('\n')
+
+  const re = getFailoverConfigBlockRegex()
+  if (re.test(scriptContent)) {
+    return scriptContent.replace(re, block)
+  }
+
+  const switchesEndIdx = scriptContent.indexOf(PROCESS_SWITCHES_END)
+  if (switchesEndIdx !== -1) {
+    const insertPos = switchesEndIdx + PROCESS_SWITCHES_END.length
+    return (
+      scriptContent.slice(0, insertPos) +
+      '\n\n' +
+      block +
+      scriptContent.slice(insertPos)
+    )
+  }
+
+  const rulesEndIdx = scriptContent.indexOf(TRAFFIC_LENS_END)
+  if (rulesEndIdx !== -1) {
+    const insertPos = rulesEndIdx + TRAFFIC_LENS_END.length
+    return (
+      scriptContent.slice(0, insertPos) +
+      '\n\n' +
+      block +
+      scriptContent.slice(insertPos)
+    )
+  }
+
+  throw new Error(
+    '当前全局扩展脚本缺少 TRAFFIC_LENS_FAILOVER 标记区块，请先更新 Script.js',
   )
 }

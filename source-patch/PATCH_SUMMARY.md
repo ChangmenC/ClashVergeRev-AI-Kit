@@ -28,19 +28,18 @@
 
 | 相对路径 | 职责说明 |
 | :--- | :--- |
-| `src/pages/traffic-lens.tsx` | 「透 视」页面 UI：15 类预设分组卡片（活跃 / 代理 / 直连 / 风险）、筛选记忆（`localStorage`）、漏网之鱼 / AI 风险 / 大流量 >50MB 快捷筛选、行内一键规则按钮（直连 / AI / 流媒体 / 通用 / 下载 / 进程开关 / 自定义）、单进程锁定开关面板（配合 `Script.js` 默认锁定 4 个核心 AI 进程，其余关闭）、日志录制开关与路径展示。 |
+| `src/pages/traffic-lens.tsx` | 「透 视」页面 UI：15 类预设分组卡片（活跃 / 代理 / 直连 / 风险）、筛选记忆（`localStorage`）、漏网之鱼 / AI 风险 / 大流量 >50MB 快捷筛选、行内一键规则按钮（直连 / AI / 流媒体 / 通用 / 下载 / 进程开关 / 自定义）、单进程锁定开关面板（配合 `Script.js` 默认锁定 4 个核心 AI 进程，其余关闭）、**非 AI 自动容灾开关（默认关闭）**、日志录制开关与**换目录 / 默认目录**选择按钮。 |
 | `src/utils/traffic-lens.ts` | 流量归类引擎与风险判定逻辑：15 类预设分类、短域名边界锚定（`(?:^|\.)...$` 防误伤）、共享认证/遥测域名优先按进程归属、VS Code AI 端点风险判定、`isFallback` 区分漏网与 AI 风险、`Script.js` 自定义规则与进程开关读写辅助。 |
 | `src/utils/traffic-lens.test.ts` | `traffic-lens.ts` 的 Vitest 单元测试。 |
 | `src/hooks/use-long-traffic-monitor.ts` | 后台长连接大流量监控：忽略短连接（<30s）、小流量（<50MB）、`DIRECT` 与已关闭连接；同一目标 5 分钟冷却提醒；横幅支持 `立即查看` / `已知晓`。 |
-| `src/utils/traffic-audit-log.ts` | 内置每日网络审计日志数据结构与写入配置：输出 `vpn_state` / `alert` / `conn` JSONL 事件（默认跳过纯 loopback 连接，除非触发 `isAiRisk`），包含日志目录常量 `TRAFFIC_LOG_DIR`。 |
+| `src/utils/traffic-audit-log.ts` | 内置每日网络审计日志数据结构与目录解析：输出 `vpn_state` / `alert` / `conn` JSONL 事件（默认跳过纯 loopback 连接，除非触发 `isAiRisk`），支持 `custom -> legacy D:（仅目录已存在时）-> %USERPROFILE%\clash-traffic-logs -> %APPDATA%\...\traffic-logs` 自动适配与跨平台路径拼接。 |
 | `src/utils/traffic-audit-log.test.ts` | `traffic-audit-log.ts` 的 Vitest 单元测试。 |
 | `src/hooks/use-traffic-audit-recorder.ts` | 每日审计日志录制 Hook：每 5 秒 / 满 50 行 / `beforeunload` 自动刷盘落盘。 |
 
-> **⚠️ 硬编码路径提醒**：预编译的 `bin/clash-verge.exe` 中 `src/utils/traffic-audit-log.ts` 第 3 行定义了：
-> ```ts
-> export const TRAFFIC_LOG_DIR = 'D:\\AIhuancun\\Gemini\\temp\\traffic-logs'
-> ```
-> 如果接收方电脑没有 `D:` 盘或想修改日志目录，只需修改该常量后按下方步骤重新编译即可。
+> **✅ 自适应日志目录（免重编译）**：`src/utils/traffic-audit-log.ts` 按以下优先级自动决定日志目录，**纯 C 盘电脑无需修改代码或重编译**：
+> 1. 用户在「透 视」页右上角 **`换目录`** 手动指定的目录（存入 `localStorage`）
+> 2. 若本机已存在 `D:\AIhuancun\Gemini\temp\traffic-logs`，自动沿用（兼容旧版日志）
+> 3. 自动回退到 `%USERPROFILE%\clash-traffic-logs`（若写入失败再自动兜底 `%APPDATA%\io.github.clash-verge-rev.clash-verge-rev\traffic-logs`）
 
 ## 重新编译要求与命令
 
@@ -64,9 +63,9 @@ git apply "<KIT_DIR>\source-patch\modified-files.patch"
 Copy-Item -Recurse -Force "<KIT_DIR>\source-patch\src\*" ".\src\"
 Copy-Item -Recurse -Force "<KIT_DIR>\source-patch\src-tauri\*" ".\src-tauri\"
 
-# 3. 可选：按需修改 src/utils/traffic-audit-log.ts 中的 TRAFFIC_LOG_DIR
+# 3. 无需修改日志目录（已自动适配无 D 盘电脑，也支持在 UI 内点击「换目录」切换）
 
-# 4. 安装依赖并运行单元测试（预期 2 个测试文件、11/11 通过）
+# 4. 安装依赖并运行单元测试（预期 2 个测试文件全部通过）
 pnpm.cmd install
 pnpm.cmd exec vitest run src/utils/traffic-lens.test.ts src/utils/traffic-audit-log.test.ts
 

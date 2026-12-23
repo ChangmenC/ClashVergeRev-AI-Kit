@@ -17,12 +17,10 @@
    - 后台监控与审计录制（挂载在 `src/pages/_layout.tsx`）：
      - `useLongTrafficMonitor()`：监控 `>= 30s` 且 `>= 50MB` 的非 `DIRECT` 活跃连接。
      - `useTrafficAuditRecorder()`：将 `vpn_state`、`alert`、`conn` 写入每日 JSONL 日志。
-   - **日志目录硬编码提示**：预编译版 `bin/clash-verge.exe` 中 `src/utils/traffic-audit-log.ts` 将日志目录写为：
-     ```ts
-     D:\AIhuancun\Gemini\temp\traffic-logs\traffic-YYYY-MM-DD.jsonl
-     ```
-     - 若用户电脑有 `D:` 盘：可直接创建该目录（或让客户端自动创建，`fs:allow-mkdir` 已授权）。
-     - 若用户电脑没有 `D:` 盘，或想自定义路径：按本文档「六、源码重新编译」修改 `TRAFFIC_LOG_DIR` 后重新编译。
+   - **日志目录自动适配（免重编译）**：日志写入按以下顺序自动解析，**纯 C 盘电脑开箱即用**：
+     1. 用户在「透 视」页点击 **`换目录`** 手动选择的路径（支持一键 **`默认目录`** 还原）
+     2. 若本机已存在 `D:\AIhuancun\Gemini\temp\traffic-logs`，自动沿用（兼容旧版历史日志）
+     3. 否则自动落到 `%USERPROFILE%\clash-traffic-logs`（若不可写则自动兜底 `%APPDATA%\io.github.clash-verge-rev.clash-verge-rev\traffic-logs`）
 
 2. **配置渲染管线顺序（极其重要）**
    - 在 Clash Verge Rev `v2.6.0` 的 `crates/clash-verge-config-render/src/lib.rs` 中：
@@ -33,7 +31,7 @@
 3. **为什么需要 `Script.js` 内的这些关键设置**
    - `config["find-process-mode"] = "always"`：Mihomo 默认 `strict` 在无进程规则时不会解析进程名，导致「透 视」与日志里的 `process` 字段为空。必须保持为 `"always"`。
    - `config.proxies` 直接过滤假节点（如 `1.1.1.1`）和套餐公告/到期节点，避免污染 UI 节点下拉框。
-   - `proxy-groups` 全部使用 `type: "select"`（**严禁引入 `url-test` / `fallback` 自动切换组**），彻底避免 AI 账号跨国跳 IP 触发风控。
+   - **策略组防风控与可选容灾**：`🤖 AI 专用` 与 `🎯 漏网之鱼` **始终强制为 `type: "select"` 手动锁死**，严禁引入 `url-test` / `fallback`。其余 3 个非 AI 分组（`🌐 通用代理` / `🎬 流媒体` / `📥 海外下载`）受 `TRAFFIC_LENS_FAILOVER.nonAiAutoFailover` 开关控制，**默认关闭（纯 `select`）**；用户开启后仅这 3 个非 AI 分组变为 `fallback`（`lazy: true`，`interval: 180`，不含 `DIRECT`），实现断连自动切备而不影响 AI 稳定性。
    - `🤖 AI 专用` 严格排除港/澳/俄/乌/印/中/白俄/朝/伊/古/叙/委及 `DIRECT`，使用**中英文正则 + 区分大小写词边界正则**，避免 `/IN/i` 误伤 `Singapore/United/Spain` 或 `/US/i` 误伤 `Russia/Australia`。
    - `config.dns`：
      - `nameserver` / `direct-nameserver` / `proxy-server-nameserver` 同时保留纯 UDP（`223.5.5.5`、`119.29.29.29`）和 DoH。
@@ -65,8 +63,8 @@
    - 在客户端「订阅 → 全局扩展脚本」确认已启用。
    - 按 `config/config-log-level-tip.txt` 修改 `%APPDATA%\io.github.clash-verge-rev.clash-verge-rev\config.yaml`，设置 `log-level: info`。
    - **重要**：不要用他人文件覆盖用户的 `config.yaml` 或 `profiles.yaml`。
-5. **准备日志目录**
-   - 若有 `D:` 盘，创建 `D:\AIhuancun\Gemini\temp\traffic-logs`；若无 `D:` 盘，提示用户是否需要修改 `TRAFFIC_LOG_DIR` 后重编译。
+5. **日志目录（开箱即用，无需手动创建 D 盘）**
+   - 客户端会自动适配日志目录（有旧版 `D:\AIhuancun\Gemini\temp\traffic-logs` 则沿用，否则自动落到 `%USERPROFILE%\clash-traffic-logs` 或 `%APPDATA%\...\traffic-logs`），用户也可随时在「透 视」页右上角点击 **`换目录`** 自由选择。
 6. **客户端模式配置**
    - 开启 **服务模式（Service Mode）** → 开启 **TUN 模式** → 选择 **规则模式（Rule）**。
    - 进入「代 理」页，手动固定各策略组节点（尤其确认 `🤖 AI 专用` 选中的是非港/澳/俄/乌/印/中节点，且可正常连通）。
@@ -82,7 +80,7 @@
 ## 三、每日日志分析与规则完善 SOP
 
 1. **运行分析脚本**
-   - 内置审计日志分析（自动搜索 `D:\AIhuancun\Gemini\temp\traffic-logs`、`%USERPROFILE%\clash-traffic-logs`、`tools\logs`，也可直接传路径）：
+   - 内置审计日志分析（自动跨 `D:\AIhuancun\Gemini\temp\traffic-logs`、`%USERPROFILE%\clash-traffic-logs`、`%APPDATA%\...\traffic-logs`、`tools\logs` 选取最新日志，也可直接传路径）：
      ```powershell
      node "<KIT_DIR>\tools\analyze-traffic-logs.mjs"
      # 或指定文件/目录
@@ -101,6 +99,7 @@
    - **绝对保留**用户已有的标记块内容：
      - `// === TRAFFIC_LENS_RULES_START ===` ... `// === TRAFFIC_LENS_RULES_END ===`
      - `// === TRAFFIC_LENS_PROCESS_SWITCHES_START ===` ... `// === TRAFFIC_LENS_PROCESS_SWITCHES_END ===`
+     - `// === TRAFFIC_LENS_FAILOVER_START ===` ... `// === TRAFFIC_LENS_FAILOVER_END ===`
    - **严格遵守规则优先级（从上到下）**：
      1. 本地回环与局域网直连
      2. `TRAFFIC_LENS_RULES`（透视面板自定义规则）

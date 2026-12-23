@@ -7,7 +7,13 @@ import {
   getLocalDateStamp,
   getTrafficLogFilePath,
   isLoopbackOnly,
+  joinLogPath,
+  LEGACY_TRAFFIC_LOG_DIR,
+  loadCustomLogDir,
   loadRecorderEnabled,
+  normalizeLogDir,
+  resolveDefaultTrafficLogDir,
+  saveCustomLogDir,
   saveRecorderEnabled,
   TRAFFIC_LOG_DIR,
 } from './traffic-audit-log'
@@ -130,6 +136,98 @@ describe('traffic-audit-log helpers', () => {
       process: 'claude.exe',
       host: 'api.anthropic.com',
       routeType: 'direct',
+    })
+  })
+
+  it('normalizes, joins, and formats custom log paths for Windows and POSIX', () => {
+    expect(normalizeLogDir('  D:\\Logs\\Clash\\  ')).toBe('D:\\Logs\\Clash')
+    expect(normalizeLogDir('D:\\')).toBe('D:\\')
+    expect(normalizeLogDir('/var/log/clash/')).toBe('/var/log/clash')
+    expect(normalizeLogDir('/')).toBe('/')
+    expect(normalizeLogDir('   ')).toBe('')
+
+    expect(joinLogPath('C:\\Users\\Alice\\clash-traffic-logs\\', 'traffic-2026-01-05.jsonl')).toBe(
+      'C:\\Users\\Alice\\clash-traffic-logs\\traffic-2026-01-05.jsonl',
+    )
+    expect(joinLogPath('D:\\', 'traffic-2026-01-05.jsonl')).toBe(
+      'D:\\traffic-2026-01-05.jsonl',
+    )
+    expect(joinLogPath('/home/alice/clash-traffic-logs', 'traffic-2026-01-05.jsonl')).toBe(
+      '/home/alice/clash-traffic-logs/traffic-2026-01-05.jsonl',
+    )
+
+    const d = new Date(2026, 0, 5, 9, 30, 0)
+    expect(getTrafficLogFilePath(d, 'E:\\my-logs\\')).toBe(
+      'E:\\my-logs\\traffic-2026-01-05.jsonl',
+    )
+    expect(getTrafficLogFilePath(d, '/tmp/clash-logs/')).toBe(
+      '/tmp/clash-logs/traffic-2026-01-05.jsonl',
+    )
+  })
+
+  it('persists and clears custom log dir overrides', () => {
+    const store = new Map<string, string>()
+    const mockStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v)
+      },
+      removeItem: (k: string) => {
+        store.delete(k)
+      },
+    }
+    expect(loadCustomLogDir(mockStorage)).toBe('')
+    saveCustomLogDir('E:\\AuditLogs\\', mockStorage)
+    expect(loadCustomLogDir(mockStorage)).toBe('E:\\AuditLogs')
+    saveCustomLogDir(null, mockStorage)
+    expect(loadCustomLogDir(mockStorage)).toBe('')
+    saveCustomLogDir('   ', mockStorage)
+    expect(loadCustomLogDir(mockStorage)).toBe('')
+  })
+
+  it('resolves log dir in priority order: custom -> legacy -> home -> appdata', async () => {
+    // 1. Custom dir wins over everything
+    const rCustom = await resolveDefaultTrafficLogDir({
+      getCustomDir: () => 'E:\\CustomLogs\\',
+      pathExists: async () => true,
+      getHomeDir: async () => 'C:\\Users\\Alice',
+      getAppDataDir: async () => 'C:\\Users\\Alice\\AppData\\Roaming\\clash',
+    })
+    expect(rCustom).toEqual({ dir: 'E:\\CustomLogs', source: 'custom' })
+
+    // 2. Existing legacy D: dir is preserved seamlessly
+    const rLegacy = await resolveDefaultTrafficLogDir({
+      getCustomDir: () => '',
+      pathExists: async (p) => p === LEGACY_TRAFFIC_LOG_DIR,
+      getHomeDir: async () => 'C:\\Users\\Alice',
+      getAppDataDir: async () => 'C:\\Users\\Alice\\AppData\\Roaming\\clash',
+    })
+    expect(rLegacy).toEqual({ dir: LEGACY_TRAFFIC_LOG_DIR, source: 'legacy' })
+
+    // 3. Missing legacy dir falls back to <home>\clash-traffic-logs
+    const rHome = await resolveDefaultTrafficLogDir({
+      getCustomDir: () => '',
+      pathExists: async () => false,
+      getHomeDir: async () => 'C:\\Users\\Alice\\',
+      getAppDataDir: async () => 'C:\\Users\\Alice\\AppData\\Roaming\\clash',
+    })
+    expect(rHome).toEqual({
+      dir: 'C:\\Users\\Alice\\clash-traffic-logs',
+      source: 'home',
+    })
+
+    // 4. Failing homeDir falls back to <appData>\traffic-logs
+    const rAppData = await resolveDefaultTrafficLogDir({
+      getCustomDir: () => '',
+      pathExists: async () => false,
+      getHomeDir: async () => {
+        throw new Error('no home')
+      },
+      getAppDataDir: async () => 'C:\\Users\\Alice\\AppData\\Roaming\\clash\\',
+    })
+    expect(rAppData).toEqual({
+      dir: 'C:\\Users\\Alice\\AppData\\Roaming\\clash\\traffic-logs',
+      source: 'appdata',
     })
   })
 })

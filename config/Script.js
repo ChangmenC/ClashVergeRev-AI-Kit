@@ -118,6 +118,12 @@ const TRAFFIC_LENS_PROCESS_SWITCHES = [
   }
 ];
 // === TRAFFIC_LENS_PROCESS_SWITCHES_END ===
+
+// === TRAFFIC_LENS_FAILOVER_START ===
+const TRAFFIC_LENS_FAILOVER = {
+  "nonAiAutoFailover": false
+};
+// === TRAFFIC_LENS_FAILOVER_END ===
 // ========================================================
 
 function dedupe(arr) {
@@ -218,12 +224,36 @@ function main(config, profileName) {
     (name) => !ultraLowDownloadRegex.test(name) && midLowDownloadRegex.test(name)
   );
 
-  // ---------- 2. 构建纯手动固定策略组（零 url-test 自动测速切换，防跨国跳 IP 风控） ----------
+  // ---------- 2. 构建策略组（AI 与漏网之鱼始终纯手动锁死；非 AI 自动容灾默认关闭，可按需开启） ----------
   const GROUP_AI = "🤖 AI 专用";
   const GROUP_STREAMING = "🎬 流媒体";
   const GROUP_PROXY = "🌐 通用代理";
   const GROUP_DOWNLOAD = "📥 海外下载";
   const GROUP_FALLBACK = "🎯 漏网之鱼";
+
+  const nonAiAutoFailover =
+    typeof TRAFFIC_LENS_FAILOVER === "object" &&
+    TRAFFIC_LENS_FAILOVER !== null &&
+    Boolean(TRAFFIC_LENS_FAILOVER.nonAiAutoFailover);
+
+  const buildNonAiGroup = (name, selectProxies, failoverProxies) => {
+    if (nonAiAutoFailover && failoverProxies.length > 0) {
+      return {
+        name,
+        type: "fallback",
+        url: "http://www.gstatic.com/generate_204",
+        interval: 180,
+        timeout: 5000,
+        lazy: true,
+        proxies: failoverProxies,
+      };
+    }
+    return {
+      name,
+      type: "select",
+      proxies: selectProxies,
+    };
+  };
 
   const proxyGroups = [
     {
@@ -237,38 +267,52 @@ function main(config, profileName) {
         ...aiPool,
       ]),
     },
-    {
-      name: GROUP_STREAMING,
-      type: "select",
-      proxies: dedupe([
+    buildNonAiGroup(
+      GROUP_STREAMING,
+      dedupe([
         ...streamingCandidates,
         ...normalRateProxies,
         ...realProxies,
         "DIRECT",
       ]),
-    },
-    {
-      name: GROUP_PROXY,
-      type: "select",
-      proxies: dedupe([
+      dedupe([
+        ...streamingCandidates,
+        ...normalRateProxies,
+        ...realProxies,
+      ]),
+    ),
+    buildNonAiGroup(
+      GROUP_PROXY,
+      dedupe([
         ...normalDedicatedProxies,
         ...normalTestProxies,
         ...normalRateProxies,
         ...realProxies,
         "DIRECT",
       ]),
-    },
-    {
-      name: GROUP_DOWNLOAD,
-      type: "select",
-      proxies: dedupe([
+      dedupe([
+        ...normalDedicatedProxies,
+        ...normalTestProxies,
+        ...normalRateProxies,
+        ...realProxies,
+      ]),
+    ),
+    buildNonAiGroup(
+      GROUP_DOWNLOAD,
+      dedupe([
         ...ultraLowDownload,
         ...midLowDownload,
         GROUP_PROXY,
         ...realProxies,
         "DIRECT",
       ]),
-    },
+      dedupe([
+        ...ultraLowDownload,
+        ...midLowDownload,
+        ...normalDedicatedProxies,
+        ...realProxies,
+      ]),
+    ),
     {
       name: GROUP_FALLBACK,
       type: "select",

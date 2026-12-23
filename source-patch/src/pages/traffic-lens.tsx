@@ -1,6 +1,7 @@
 import {
   AddRounded,
   DeleteOutlineRounded,
+  FolderOpenRounded,
   PauseRounded,
   PlayArrowRounded,
   TuneRounded,
@@ -36,6 +37,7 @@ import {
   Typography,
 } from '@mui/material'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
+import { open as openDialog } from '@tauri-apps/plugin-dialog'
 import { useLockFn } from 'ahooks'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { closeConnection } from 'tauri-plugin-mihomo-api'
@@ -60,6 +62,7 @@ import { showNotice } from '@/services/notice-service'
 import parseTraffic from '@/utils/parse-traffic'
 import {
   classifyTrafficConnection,
+  DEFAULT_FAILOVER_CONFIG,
   DEFAULT_PROCESS_SWITCHES,
   DEFAULT_TRAFFIC_LENS_FILTERS,
   extractRootDomain,
@@ -68,16 +71,19 @@ import {
   matchesProcessName,
   matchesRule,
   mergeProcessSwitches,
+  parseFailoverConfig,
   parseProcessSwitches,
   parseTrafficLensRules,
   PRESET_GROUPS,
   removeTrafficLensRule,
+  saveFailoverConfigToScript,
   saveProcessSwitchesToScript,
   saveTrafficLensFilters,
   upsertTrafficLensRule,
   type ClassifiedConnection,
   type ProcessProxySwitch,
   type TrafficIssueFilter,
+  type TrafficLensFailoverConfig,
   type TrafficRouteType,
   type TrafficRuleMatchType,
 } from '@/utils/traffic-lens'
@@ -154,6 +160,8 @@ const TrafficLensPage = () => {
 
   const [customRules, setCustomRules] = useState<string[]>([])
   const [savedSwitches, setSavedSwitches] = useState<ProcessProxySwitch[]>([])
+  const [failoverConfig, setFailoverConfig] =
+    useState<TrafficLensFailoverConfig>(DEFAULT_FAILOVER_CONFIG)
   const [highlightedProcess, setHighlightedProcess] = useState<string>('')
   const [newProcessName, setNewProcessName] = useState('')
   const [newProcessLabel, setNewProcessLabel] = useState('')
@@ -183,6 +191,7 @@ const TrafficLensPage = () => {
       const content = await readProfileFile('Script')
       setCustomRules(parseTrafficLensRules(content))
       setSavedSwitches(parseProcessSwitches(content))
+      setFailoverConfig(parseFailoverConfig(content))
     } catch {
       // ignore if Script profile isn't available yet
     }
@@ -435,6 +444,29 @@ const TrafficLensPage = () => {
       }
     },
   )
+
+  const persistFailoverConfig = useLockFn(async (nextEnabled: boolean) => {
+    setSavingRule(true)
+    try {
+      const content = await readProfileFile('Script')
+      const nextContent = saveFailoverConfigToScript(content, {
+        nonAiAutoFailover: nextEnabled,
+      })
+      const ok = await saveProfileFile('Script', nextContent)
+      if (!ok) throw new Error('保存全局扩展脚本失败')
+      setFailoverConfig({ nonAiAutoFailover: nextEnabled })
+      await refreshProxy()
+      showNotice.success(
+        nextEnabled
+          ? '已开启非 AI 自动容灾（通用代理/流媒体/海外下载断连自动切备；🤖 AI 专用始终手动锁死）'
+          : '已关闭非 AI 自动容灾（所有分组恢复纯手动固定选节点）',
+      )
+    } catch (err) {
+      showNotice.error(err instanceof Error ? err.message : String(err))
+    } finally {
+      setSavingRule(false)
+    }
+  })
 
   const closeMatchingActive = useCallback(
     async (matcher: (item: IConnectionsItem) => boolean) => {
@@ -797,6 +829,44 @@ const TrafficLensPage = () => {
           >
             日志路径
           </Button>
+          <Tooltip
+            title={`当前日志目录：${auditStatus.logDir}\n来源：${auditStatus.isCustomLogDir ? '手动指定' : `自动适配 (${auditStatus.logDirSource})`}`}
+          >
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<FolderOpenRounded fontSize="small" />}
+              onClick={async () => {
+                const selected = await openDialog({
+                  directory: true,
+                  multiple: false,
+                  defaultPath: auditStatus.logDir || undefined,
+                  title: '选择网络审计日志保存目录',
+                })
+                if (typeof selected === 'string' && selected.trim()) {
+                  const nextDir = await auditStatus.setCustomLogDir(selected)
+                  showNotice.success(`日志保存目录已切换为：${nextDir}`, 4000)
+                }
+              }}
+            >
+              换目录
+            </Button>
+          </Tooltip>
+          {auditStatus.isCustomLogDir && (
+            <Tooltip title="清除自定义目录，恢复自动适配（优先已有 D 盘日志目录，否则回退到用户目录 / AppData）">
+              <Button
+                size="small"
+                variant="outlined"
+                color="inherit"
+                onClick={async () => {
+                  const resolved = await auditStatus.resetLogDir()
+                  showNotice.info(`已恢复默认日志目录：${resolved}`, 4000)
+                }}
+              >
+                默认目录
+              </Button>
+            </Tooltip>
+          )}
           <Button
             size="small"
             variant="contained"
@@ -819,7 +889,24 @@ const TrafficLensPage = () => {
       )}
 
       {auditStatus.lastError && (
-        <Alert severity="error" sx={{ py: 0.25 }}>
+        <Alert
+          severity="error"
+          sx={{ py: 0.25 }}
+          action={
+            auditStatus.isCustomLogDir ? (
+              <Button
+                color="inherit"
+                size="small"
+                onClick={async () => {
+                  const resolved = await auditStatus.resetLogDir()
+                  showNotice.info(`已恢复默认日志目录：${resolved}`, 4000)
+                }}
+              >
+                恢复默认目录
+              </Button>
+            ) : undefined
+          }
+        >
           网络审计日志写入失败：{auditStatus.lastError}（目标路径：
           {auditStatus.todayFilePath}）
         </Alert>
@@ -960,7 +1047,49 @@ const TrafficLensPage = () => {
             <span>↓ {parseTraffic(connData?.downloadTotal ?? 0)}</span>
           </Stack>
 
-          {/* 策略组快切（全部为纯手动固定选择，不自动测速切换） */}
+          {/* 非 AI 自动容灾总开关 + 策略组快切 */}
+          <Paper
+            variant="outlined"
+            sx={{
+              px: 1.5,
+              py: 0.75,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 1.5,
+              flexWrap: 'wrap',
+            }}
+          >
+            <Box sx={{ minWidth: 0, flex: 1 }}>
+              <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+                <Typography variant="caption" sx={{ fontWeight: 600 }}>
+                  非 AI 分组自动容灾
+                </Typography>
+                <Chip
+                  size="small"
+                  label={failoverConfig.nonAiAutoFailover ? '已开启' : '默认关闭'}
+                  color={failoverConfig.nonAiAutoFailover ? 'success' : 'default'}
+                  variant={failoverConfig.nonAiAutoFailover ? 'filled' : 'outlined'}
+                  sx={{ height: 18, fontSize: 10 }}
+                />
+              </Stack>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ display: 'block', mt: 0.25 }}
+              >
+                默认关闭（全手动）。开启后仅 🌐 通用代理 / 🎬 流媒体 / 📥 海外下载
+                在节点断连时自动切备用；🤖 AI 专用与 🎯 漏网之鱼始终 100% 手动锁死。
+              </Typography>
+            </Box>
+            <Switch
+              size="small"
+              disabled={savingRule}
+              checked={failoverConfig.nonAiAutoFailover}
+              onChange={(_, checked) => void persistFailoverConfig(checked)}
+            />
+          </Paper>
+
           {selectorGroups.length > 0 && (
             <Box
               sx={{
@@ -969,23 +1098,12 @@ const TrafficLensPage = () => {
                 gap: 1,
               }}
             >
-              {selectorGroups.map((group) => (
-                <Paper
-                  key={group.name}
-                  variant="outlined"
-                  sx={{
-                    px: 1.25,
-                    py: 0.75,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 0.5,
-                  }}
-                >
-                  <Typography variant="caption" color="text.secondary" noWrap>
-                    {group.name}（固定不自动切）
-                  </Typography>
+              {selectorGroups.map((group) => {
+                const isFallbackGroup = /fallback/i.test(group.type)
+                const selectNode = (
                   <Select
                     size="small"
+                    disabled={isFallbackGroup}
                     value={group.now ?? ''}
                     onChange={(e) =>
                       void handleSwitchGroup(group.name, String(e.target.value))
@@ -1002,8 +1120,35 @@ const TrafficLensPage = () => {
                       </MenuItem>
                     ))}
                   </Select>
-                </Paper>
-              ))}
+                )
+                return (
+                  <Paper
+                    key={group.name}
+                    variant="outlined"
+                    sx={{
+                      px: 1.25,
+                      py: 0.75,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 0.5,
+                    }}
+                  >
+                    <Typography variant="caption" color="text.secondary" noWrap>
+                      {group.name}
+                      {isFallbackGroup
+                        ? '（自动容灾 · 断连切备）'
+                        : '（固定不自动切）'}
+                    </Typography>
+                    {isFallbackGroup ? (
+                      <Tooltip title="已由「非 AI 分组自动容灾」接管，仅在节点断连时自动切备用；关闭上方开关即可恢复手动选择">
+                        <Box>{selectNode}</Box>
+                      </Tooltip>
+                    ) : (
+                      selectNode
+                    )}
+                  </Paper>
+                )
+              })}
             </Box>
           )}
 

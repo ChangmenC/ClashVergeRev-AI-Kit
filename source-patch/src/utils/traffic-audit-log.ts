@@ -1,8 +1,42 @@
 import type { ClassifiedConnection } from './traffic-lens'
 
-export const TRAFFIC_LOG_DIR = 'D:\\AIhuancun\\Gemini\\temp\\traffic-logs'
+export const LEGACY_TRAFFIC_LOG_DIR = 'D:\\AIhuancun\\Gemini\\temp\\traffic-logs'
+export const TRAFFIC_LOG_DIR = LEGACY_TRAFFIC_LOG_DIR
 export const TRAFFIC_RECORDER_STORAGE_KEY =
   'clash-verge:traffic-lens:recorder:v1'
+export const TRAFFIC_LOG_DIR_STORAGE_KEY =
+  'clash-verge:traffic-lens:log-dir:v1'
+
+export type TrafficLogDirSource = 'custom' | 'legacy' | 'home' | 'appdata'
+
+export interface ResolvedTrafficLogDir {
+  dir: string
+  source: TrafficLogDirSource
+}
+
+export function normalizeLogDir(dir: string): string {
+  const trimmed = dir.trim()
+  if (!trimmed) return ''
+  // Preserve Windows drive root like "D:\" and POSIX root "/"
+  if (/^[A-Za-z]:[\\/]+$/.test(trimmed)) {
+    return `${trimmed[0]}:\\`
+  }
+  if (/^\/+$/.test(trimmed)) {
+    return '/'
+  }
+  return trimmed.replace(/[\\/]+$/, '')
+}
+
+export function joinLogPath(dir: string, fileName: string): string {
+  const cleanDir = normalizeLogDir(dir)
+  if (!cleanDir) return fileName
+  const sep = cleanDir.includes('\\') || /^[A-Za-z]:/.test(cleanDir) ? '\\' : '/'
+  const cleanFile = fileName.replace(/^[\\/]+/, '')
+  if (cleanDir.endsWith('\\') || cleanDir.endsWith('/')) {
+    return `${cleanDir}${cleanFile}`
+  }
+  return `${cleanDir}${sep}${cleanFile}`
+}
 
 export function getLocalDateStamp(now = new Date()): string {
   const y = now.getFullYear()
@@ -11,8 +45,83 @@ export function getLocalDateStamp(now = new Date()): string {
   return `${y}-${m}-${d}`
 }
 
-export function getTrafficLogFilePath(now = new Date()): string {
-  return `${TRAFFIC_LOG_DIR}\\traffic-${getLocalDateStamp(now)}.jsonl`
+export function getTrafficLogFilePath(
+  now = new Date(),
+  dir = TRAFFIC_LOG_DIR,
+): string {
+  const baseDir = normalizeLogDir(dir) || TRAFFIC_LOG_DIR
+  return joinLogPath(baseDir, `traffic-${getLocalDateStamp(now)}.jsonl`)
+}
+
+export function loadCustomLogDir(
+  storage?: Pick<Storage, 'getItem'>,
+): string {
+  const store =
+    storage ??
+    (typeof window !== 'undefined' && window.localStorage
+      ? window.localStorage
+      : undefined)
+  if (!store) return ''
+  try {
+    return normalizeLogDir(store.getItem(TRAFFIC_LOG_DIR_STORAGE_KEY) ?? '')
+  } catch {
+    return ''
+  }
+}
+
+export function saveCustomLogDir(
+  dir: string | null,
+  storage?: Pick<Storage, 'setItem' | 'removeItem'>,
+): void {
+  const store =
+    storage ??
+    (typeof window !== 'undefined' && window.localStorage
+      ? window.localStorage
+      : undefined)
+  if (!store) return
+  try {
+    const clean = dir ? normalizeLogDir(dir) : ''
+    if (!clean) {
+      store.removeItem(TRAFFIC_LOG_DIR_STORAGE_KEY)
+    } else {
+      store.setItem(TRAFFIC_LOG_DIR_STORAGE_KEY, clean)
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export async function resolveDefaultTrafficLogDir(deps: {
+  getCustomDir?: () => string
+  pathExists: (path: string) => Promise<boolean>
+  getHomeDir: () => Promise<string>
+  getAppDataDir: () => Promise<string>
+}): Promise<ResolvedTrafficLogDir> {
+  const custom = normalizeLogDir(
+    deps.getCustomDir ? deps.getCustomDir() : loadCustomLogDir(),
+  )
+  if (custom) {
+    return { dir: custom, source: 'custom' }
+  }
+
+  const legacyExists = await deps
+    .pathExists(LEGACY_TRAFFIC_LOG_DIR)
+    .catch(() => false)
+  if (legacyExists) {
+    return { dir: LEGACY_TRAFFIC_LOG_DIR, source: 'legacy' }
+  }
+
+  const home = normalizeLogDir(await deps.getHomeDir().catch(() => ''))
+  if (home) {
+    return { dir: joinLogPath(home, 'clash-traffic-logs'), source: 'home' }
+  }
+
+  const appData = normalizeLogDir(await deps.getAppDataDir().catch(() => ''))
+  if (appData) {
+    return { dir: joinLogPath(appData, 'traffic-logs'), source: 'appdata' }
+  }
+
+  return { dir: LEGACY_TRAFFIC_LOG_DIR, source: 'legacy' }
 }
 
 export function loadRecorderEnabled(

@@ -5,6 +5,11 @@ import path from 'node:path'
 const CANDIDATE_LOG_DIRS = [
   'D:\\AIhuancun\\Gemini\\temp\\traffic-logs',
   path.join(os.homedir(), 'clash-traffic-logs'),
+  path.join(
+    process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'),
+    'io.github.clash-verge-rev.clash-verge-rev',
+    'traffic-logs',
+  ),
   path.join(import.meta.dirname, 'logs'),
 ]
 
@@ -38,11 +43,27 @@ function resolveLogFile(cliArg) {
     }
     return resolved
   }
+  const todayName = `traffic-${getLocalDateStamp()}.jsonl`
+  const todayCandidates = []
+  const allCandidates = []
   for (const dir of CANDIDATE_LOG_DIRS) {
     const found = latestJsonlInDir(dir)
-    if (found) return found
+    if (!found) continue
+    const entry = { full: found, mtime: fs.statSync(found).mtimeMs }
+    allCandidates.push(entry)
+    if (path.basename(found) === todayName) {
+      todayCandidates.push(entry)
+    }
   }
-  return path.join(CANDIDATE_LOG_DIRS[0], `traffic-${getLocalDateStamp()}.jsonl`)
+  if (todayCandidates.length > 0) {
+    todayCandidates.sort((a, b) => b.mtime - a.mtime)
+    return todayCandidates[0].full
+  }
+  if (allCandidates.length > 0) {
+    allCandidates.sort((a, b) => b.mtime - a.mtime)
+    return allCandidates[0].full
+  }
+  return path.join(CANDIDATE_LOG_DIRS[0], todayName)
 }
 
 function fmtMB(bytes) {

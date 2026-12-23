@@ -25,13 +25,13 @@
 
 | 对比维度 | 官方原版 Clash Verge Rev `v2.6.0` | 纯净项目（`ClashVergeRev-AI-Kit`） |
 | :--- | :--- | :--- |
-| **策略组与防风控** | 常见机场模板内置 `url-test` / `fallback` 自动测速切换，容易跨国跳 IP 触发 AI 封号/降智 | **全部改为纯 `select` 手动固定组（零自动切换）**；`🤖 AI 专用` 严格排除港/澳/俄/乌/印/中/白俄/朝/伊/古/叙/委与 `DIRECT`，并用词边界正则防止 `/IN/i`、`/US/i` 误伤 |
+| **策略组与防风控** | 常见机场模板内置 `url-test` / `fallback` 自动测速切换，容易跨国跳 IP 触发 AI 封号/降智 | **默认全手动纯 `select`（零自动切换）**；内置默认关闭的 **`非 AI 分组自动容灾`** 开关（开启后仅通用/流媒体/下载断连切备）；`🤖 AI 专用` 严格排除高危地区与 `DIRECT` 且**永远 100% 手动锁死** |
 | **原生「透 视」分流面板** | 只有原始「连接」列表，很难一眼看出谁走了代理、谁走了直连 | **原生侧栏新增「透 视」（`/traffic-lens`）**：15 类预设分组卡片（活跃/代理/直连/风险）、筛选条件自动记忆、已关闭连接倒序显示、行内一键加规则（直连/AI/流媒体/通用/下载/进程开关/自定义） |
 | **进程锁定能力** | 需要手写 YAML `PROCESS-NAME` 规则，门槛高且容易被订阅更新覆盖 | 内置 **13 个常用开发进程独立开关面板**：默认开启 4 个核心 AI 进程防撞直连（`claude.exe`/`codex.exe` 无条件锁 `🤖 AI 专用`，`language_server*.exe` 开 `bypassCN: true`），其余 9 个保持关闭，不影响抖音/阿里云/SSH 22 直连 |
 | **进程名识别完整度** | Mihomo 默认 `find-process-mode: strict`，在没有进程规则时会跳过解析，日志和连接表进程名为空 | 强制设置 `find-process-mode: always`，**即使所有单进程开关都关着**，也能 100% 识别并记录每个连接的所属进程 |
 | **漏网之鱼（MATCH）保护** | 默认通常指向通用代理或直连，AI/OAuth 新增域名漏网时易与主请求 IP 区域不一致 | `🎯 漏网之鱼` **默认指向 `🤖 AI 专用`**，确保未收录的新增 AI/验证域名与主请求保持同一网络环境，降低风控风险；面板内单独标记为 `⚠️ 漏网`，不与真实红牌风险混淆 |
 | **大流量长连接告警** | 无 | 后台常驻 `useLongTrafficMonitor()`：自动忽略短暂（<30s）、小流量（<50MB）、`DIRECT` 与已关闭连接；发现大流量长连接偷跑代理时横幅提醒（支持 `立即查看` / `已知晓`，同一目标 5 分钟冷却） |
-| **每日网络审计日志** | Service Mode 模式下 `logs/sidecar/` **不会**落盘逐条连接详情，无法回溯排查 | 内置 `useTrafficAuditRecorder()` 自动按日录制 `vpn_state` / `alert` / `conn` JSONL（每 5s/50 行/`beforeunload` 刷盘）+ 配套零依赖分析脚本 `tools/analyze-traffic-logs.mjs` |
+| **每日网络审计日志** | Service Mode 模式下 `logs/sidecar/` **不会**落盘逐条连接详情，无法回溯排查 | 内置 `useTrafficAuditRecorder()` 自动按日录制 `vpn_state` / `alert` / `conn` JSONL（**自动适配无 D 盘电脑 + UI 一键「换目录」**，每 5s/50 行/`beforeunload` 刷盘）+ 配套零依赖分析脚本 `tools/analyze-traffic-logs.mjs` |
 | **DNS 与 Sniffer 加固** | 依赖订阅自带配置，常见单组 `fallback` 挂死拖垮全局 DNS、或误加 `*.cn` 导致 `google.cn` 异常 | **双组 `dns.fallback`**（`#🤖 AI 专用` + `#🌐 通用代理`）+ 显式 `nameserver-policy`（`geosite:cn` 走国内、`+.google.cn`/`googleapis.cn`/`gstatic.cn` 走海外）+ **45 条 `fake-ip-filter`（含 `geosite:cn`，严禁 `*.cn`）** + 显式开启 `sniffer` |
 | **假节点与公告清洗** | 订阅里的 `1.1.1.1` 假节点、剩余流量/到期提示节点直接混在代理列表里 | 直接从 `config.proxies` 清洗掉假服务器与公告/教程节点，下拉列表干净清爽 |
 | **开发 / 流媒体 / 游戏 / 生产力体验** | 无针对性分层：YouTube 常和 AI 共用节点、游戏下载与大模型权重常误烧高价流量、国内站或 SSH 易误代理 | 阿里云/腾讯云/SSH 22/国内镜像/B站/抖音/小红书/WPS/飞书/语雀/网盘/NVIDIA 驱动**全直连**；YouTube/Netflix 走 `🎬 流媒体`；**Steam/Epic/Xbox/EA/Ubisoft/战网/Riot 等全平台「商店代理、下载直连」**；JetBrains/Adobe/Blender/Unity 安装包与 `huggingface.co` 走低倍率 `📥 海外下载`；Notion/Figma/Obsidian/Postman/Vercel 等走 `🌐 通用代理` |

@@ -1,4 +1,5 @@
-import { mkdir, writeFile } from '@tauri-apps/plugin-fs'
+import { appDataDir, homeDir } from '@tauri-apps/api/path'
+import { exists, mkdir, writeFile } from '@tauri-apps/plugin-fs'
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 
 import { useConnectionData } from '@/hooks/use-connection-data'
@@ -13,9 +14,15 @@ import {
   buildVpnStateEvent,
   getTrafficLogFilePath,
   isLoopbackOnly,
+  joinLogPath,
+  loadCustomLogDir,
   loadRecorderEnabled,
+  normalizeLogDir,
+  resolveDefaultTrafficLogDir,
+  saveCustomLogDir,
   saveRecorderEnabled,
   TRAFFIC_LOG_DIR,
+  type TrafficLogDirSource,
 } from '@/utils/traffic-audit-log'
 import {
   classifyTrafficConnection,
@@ -40,6 +47,9 @@ export interface TrafficAuditStatus {
   enabled: boolean
   recordedCount: number
   pendingCount: number
+  logDir: string
+  logDirSource: TrafficLogDirSource
+  isCustomLogDir: boolean
   todayFilePath: string
   lastFlushAt: number
   lastError: string
@@ -55,11 +65,22 @@ interface TrackedConn {
 
 type Listener = () => void
 
+const initialCustomDir = loadCustomLogDir()
+let activeLogDir = initialCustomDir || TRAFFIC_LOG_DIR
+let activeLogDirSource: TrafficLogDirSource = initialCustomDir
+  ? 'custom'
+  : 'legacy'
+let dirResolved = Boolean(initialCustomDir)
+let dirResolvePromise: Promise<string> | null = null
+
 let state: TrafficAuditStatus = {
   enabled: loadRecorderEnabled(),
   recordedCount: 0,
   pendingCount: 0,
-  todayFilePath: getTrafficLogFilePath(),
+  logDir: activeLogDir,
+  logDirSource: activeLogDirSource,
+  isCustomLogDir: Boolean(initialCustomDir),
+  todayFilePath: getTrafficLogFilePath(new Date(), activeLogDir),
   lastFlushAt: 0,
   lastError: '',
 }
@@ -91,6 +112,35 @@ const subscribe = (listener: Listener) => {
 
 const getSnapshot = () => state
 
+async function ensureActiveLogDir(): Promise<string> {
+  if (dirResolved) return activeLogDir
+  if (dirResolvePromise) return dirResolvePromise
+
+  dirResolvePromise = resolveDefaultTrafficLogDir({
+    getCustomDir: loadCustomLogDir,
+    pathExists: (p) => exists(p),
+    getHomeDir: () => homeDir(),
+    getAppDataDir: () => appDataDir(),
+  })
+    .then((resolved) => {
+      activeLogDir = resolved.dir
+      activeLogDirSource = resolved.source
+      dirResolved = true
+      updateState({
+        logDir: activeLogDir,
+        logDirSource: activeLogDirSource,
+        isCustomLogDir: activeLogDirSource === 'custom',
+        todayFilePath: getTrafficLogFilePath(new Date(), activeLogDir),
+      })
+      return activeLogDir
+    })
+    .finally(() => {
+      dirResolvePromise = null
+    })
+
+  return dirResolvePromise
+}
+
 function enqueueLine(payload: unknown) {
   pendingLines.push(JSON.stringify(payload))
   if (pendingLines.length > MAX_PENDING_LINES) {
@@ -98,7 +148,7 @@ function enqueueLine(payload: unknown) {
   }
   updateState({
     pendingCount: pendingLines.length,
-    todayFilePath: getTrafficLogFilePath(),
+    todayFilePath: getTrafficLogFilePath(new Date(), activeLogDir),
   })
 }
 
@@ -107,11 +157,12 @@ async function flushPendingLines(): Promise<void> {
   flushing = true
   const batch = pendingLines.slice()
   pendingLines = []
-  const filePath = getTrafficLogFilePath()
+  const dir = await ensureActiveLogDir()
+  const filePath = getTrafficLogFilePath(new Date(), dir)
 
   try {
     if (!dirEnsured) {
-      await mkdir(TRAFFIC_LOG_DIR, { recursive: true }).catch(() => {})
+      await mkdir(dir, { recursive: true })
       dirEnsured = true
     }
     const chunk = batch.join('\n') + '\n'
@@ -122,11 +173,48 @@ async function flushPendingLines(): Promise<void> {
     updateState({
       recordedCount: state.recordedCount + batch.length,
       pendingCount: pendingLines.length,
+      logDir: dir,
+      logDirSource: activeLogDirSource,
+      isCustomLogDir: activeLogDirSource === 'custom',
       todayFilePath: filePath,
       lastFlushAt: Date.now(),
       lastError: '',
     })
   } catch (err) {
+    if (!state.isCustomLogDir) {
+      try {
+        const appData = normalizeLogDir(await appDataDir())
+        const fallbackDir = appData ? joinLogPath(appData, 'traffic-logs') : ''
+        if (fallbackDir && fallbackDir !== dir) {
+          const fallbackFilePath = getTrafficLogFilePath(
+            new Date(),
+            fallbackDir,
+          )
+          await mkdir(fallbackDir, { recursive: true })
+          const chunk = batch.join('\n') + '\n'
+          await writeFile(fallbackFilePath, textEncoder.encode(chunk), {
+            append: true,
+            create: true,
+          })
+          activeLogDir = fallbackDir
+          activeLogDirSource = 'appdata'
+          dirEnsured = true
+          updateState({
+            recordedCount: state.recordedCount + batch.length,
+            pendingCount: pendingLines.length,
+            logDir: fallbackDir,
+            logDirSource: 'appdata',
+            isCustomLogDir: false,
+            todayFilePath: fallbackFilePath,
+            lastFlushAt: Date.now(),
+            lastError: '',
+          })
+          return
+        }
+      } catch {
+        // fall through to report error below
+      }
+    }
     // Re-queue failed batch (capped) so transient disk issues don't drop data
     pendingLines = [...batch, ...pendingLines].slice(-MAX_PENDING_LINES)
     updateState({
@@ -144,7 +232,41 @@ function setRecorderEnabledImpl(next: boolean) {
   if (!next) {
     void flushPendingLines()
   }
-  updateState({ enabled: next, todayFilePath: getTrafficLogFilePath() })
+  updateState({
+    enabled: next,
+    todayFilePath: getTrafficLogFilePath(new Date(), activeLogDir),
+  })
+}
+
+async function setCustomLogDirImpl(nextDir: string): Promise<string> {
+  const clean = normalizeLogDir(nextDir)
+  if (!clean) {
+    return resetLogDirImpl()
+  }
+  await flushPendingLines().catch(() => {})
+  saveCustomLogDir(clean)
+  activeLogDir = clean
+  activeLogDirSource = 'custom'
+  dirResolved = true
+  dirEnsured = false
+  updateState({
+    logDir: activeLogDir,
+    logDirSource: 'custom',
+    isCustomLogDir: true,
+    todayFilePath: getTrafficLogFilePath(new Date(), activeLogDir),
+    lastError: '',
+  })
+  return activeLogDir
+}
+
+async function resetLogDirImpl(): Promise<string> {
+  await flushPendingLines().catch(() => {})
+  saveCustomLogDir(null)
+  dirResolved = false
+  dirEnsured = false
+  const resolved = await ensureActiveLogDir()
+  updateState({ lastError: '' })
+  return resolved
 }
 
 export const useTrafficAuditStatus = () => {
@@ -155,11 +277,19 @@ export const useTrafficAuditStatus = () => {
   const flushNow = useCallback(async () => {
     await flushPendingLines()
   }, [])
+  const setCustomLogDir = useCallback(async (dir: string) => {
+    return setCustomLogDirImpl(dir)
+  }, [])
+  const resetLogDir = useCallback(async () => {
+    return resetLogDirImpl()
+  }, [])
 
   return {
     ...snapshot,
     setRecorderEnabled,
     flushNow,
+    setCustomLogDir,
+    resetLogDir,
   }
 }
 
@@ -173,8 +303,9 @@ export const useTrafficAuditRecorder = () => {
   const { proxyView } = useProxiesData(enabled)
   const { verge } = useVerge()
 
-  // Periodic flush & beforeunload safety flush
+  // Resolve default log directory immediately on mount & flush periodically
   useEffect(() => {
+    void ensureActiveLogDir()
     const timer = window.setInterval(() => {
       if (pendingLines.length > 0) {
         void flushPendingLines()

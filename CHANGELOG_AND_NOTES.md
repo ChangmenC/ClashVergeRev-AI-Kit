@@ -77,6 +77,9 @@
     - **`📥 海外下载`（低倍率组）**：JetBrains / Adobe / Blender / Unity 大体积安装包与插件、`brew`/`k8s`/`quay`/`anaconda`/`astral`/Ubuntu/Debian/Flathub/SourceForge/Chocolatey/Winget/`nodejs.org`/`python.org`/`go.dev`/MEGA、`GEOSITE,onedrive`、`GEOSITE,dropbox`。
     - **`🌐 通用代理`（不蹭 AI 家宽）**：`GEOSITE,notion/figma/slack/zoom/jetbrains/adobe`（位于安装包下载规则之后），以及 Obsidian、Linear、Atlassian/Jira/Trello、Miro、Airtable、Coda、ClickUp、Asana、Monday、Loom、Canva、Dribbble、Behance、Framer、Webflow、Sketch、Spline、Postman/Insomnia、Vercel/Netlify/Railway/Render/Fly/Heroku、Cloudflare Dash/Docs、StackOverflow/Medium/Dev.to/HN、Mozilla/W3Schools、Grammarly/Raycast/1Password/Bitwarden/Tailscale/ngrok/`ifconfig.me`/`ipinfo.io`。
     - **`DIRECT` 直连（含国内 DNS 与 `fake-ip-filter`）**：NVIDIA 驱动下载（`ota-downloads.nvidia.com`、`download.nvidia.com`、`nvidia.cn`）、`GEOSITE,apple-cn`、Windows/Edge/OCSP 杂项（`msedge.api.cdp.microsoft.com`、`displaycatalog.mp.microsoft.com`、`oneocsp.microsoft.com`、`ocsp.rootca1.amazontrust.com`），以及 WPS/金山文档、飞书、语雀、蓝湖/即时设计/MasterGo、Apifox、阿里云盘/百度网盘/夸克网盘。
+12. **可选「非 AI 自动容灾」开关 + 自适应日志目录**：
+    - `Script.js` 新增 `TRAFFIC_LENS_FAILOVER` 标记块（`nonAiAutoFailover` **默认 `false` 全手动**），「透 视」页提供一键开关：开启后仅 `🌐 通用代理` / `🎬 流媒体` / `📥 海外下载` 转为 `fallback`（断连自动切备，`lazy: true`、`interval: 180`、不含 `DIRECT`），`🤖 AI 专用` 与 `🎯 漏网之鱼` **始终 100% 手动锁死**。
+    - 内置审计日志告别硬编码 `D:` 盘：按 `用户手动选择 -> 已存在的旧版 D:\AIhuancun\Gemini\temp\traffic-logs -> %USERPROFILE%\clash-traffic-logs -> %APPDATA%\...\traffic-logs` 顺序自动适配，失败自动兜底 AppData；「透 视」页右上角新增 **`换目录`**（与 **`默认目录`** 还原）按钮。`tools/analyze-traffic-logs.mjs` 同步扫描全部候选目录并自动挑最新日志。
 
 ### C. 便携版辅助工具（`tools/`）
 
@@ -93,8 +96,8 @@
 1. **禁止开启自动更新**：客户端若在线升级，会用官方原版覆盖 `clash-verge.exe`，导致定制功能丢失。
 2. **禁止与企业全隧道 VPN 并行开启 TUN**：例如 Cisco AnyConnect 与 Clash TUN 同时开启会出现路由/DNS 抢占，导致节点大面积 `dns resolve failed`。需要用企业 VPN 时请先关闭 Clash TUN（若需抓流量请改用 `tools/silent-net-recorder/`）。
 3. **不要频繁切节点或切到 `direct` / `global` 模式**：AI 平台（Claude / OpenAI / Antigravity）对出口 IP 变动与地区不一致非常敏感；日常请固定 `规则模式 + TUN` 与一个稳定的非高危地区住宅/原生节点。
-4. **注意 `Script.js` 中的用户标记块**：以后每次用 AI 补充规则时，提醒保留 `TRAFFIC_LENS_RULES` 与 `TRAFFIC_LENS_PROCESS_SWITCHES` 两个标记块，不要整段覆盖掉自己在 UI 上点过的自定义规则。
+4. **注意 `Script.js` 中的用户标记块**：以后每次用 AI 补充规则时，提醒保留 `TRAFFIC_LENS_RULES`、`TRAFFIC_LENS_PROCESS_SWITCHES` 与 `TRAFFIC_LENS_FAILOVER` 三个标记块，不要整段覆盖掉自己在 UI 上点过的自定义规则或开关。
 5. **保护隐私**：切勿把你自己的 `config.yaml`、`profiles.yaml`、订阅链接或原始 `.jsonl` 日志文件发给他人或提交到公开仓库。
-6. **日志目录说明**：当前预编译 `clash-verge.exe` 默认将内置审计日志写入 `D:\AIhuancun\Gemini\temp\traffic-logs`。没有 `D:` 盘的电脑可按 `source-patch/PATCH_SUMMARY.md` 修改 `TRAFFIC_LOG_DIR` 后重新编译。
+6. **日志目录自动适配**：内置审计日志已支持无 `D:` 盘电脑开箱即用（自动落到 `%USERPROFILE%\clash-traffic-logs` 或 `%APPDATA%\...\traffic-logs`；若本机已有旧版 `D:\AIhuancun\Gemini\temp\traffic-logs` 则自动沿用），也可随时在「透 视」页右上角点 **`换目录`** 切换。
 7. **随时可回滚**：保留的 `clash-verge.exe.orig` 改回 `clash-verge.exe` 即可 100% 回到官方原版。
 8. **规则需要持续小步迭代**：软件版本升级（如反重力/Claude/Codex 新域名）可能带来少量漏网域名，建议每隔几天或遇到异常时让 AI 跑一次 `analyze-traffic-logs.mjs` 做增量补充。
