@@ -37,7 +37,7 @@
    - `ChatGPT.exe` / `Antigravity.exe` 等内置浏览器桌面壳访问**明确规则命中且不含 AI/Google/认证遥测关键词**的普通网站（如 QQ 音乐、微信登录、Figma）自动归入 `浏览器 · 其他网页`，不再误拉红色 `🚨 AI风险`；而 AI 域名直连、空规则 `mode=direct` 及纯 CLI/后端进程（`claude.exe` / `codex.exe` / `language_server*.exe`）直连依然 100% 飙红告警。
    - 顶部红色 AI 风险横幅新增 **`清空历史`** 快捷按钮。
 
-### B. 加固版分流脚本（`config/Script.js`，617 条规则）
+### B. 加固版分流脚本（`config/Script.js`，677 条规则）
 
 1. **零自动切换防风控**：5 个策略组全部为纯 `select`（`🤖 AI 专用`、`🎬 流媒体`、`🌐 通用代理`、`📥 海外下载`、`🎯 漏网之鱼`），彻底去除 `url-test` / `fallback` 自动测速乱跳 IP。
 2. **节点清洗**：直接从 `config.proxies` 剔除假服务器（`1.1.1.1` 等）与公告/到期信息节点；`🤖 AI 专用` 严格排除港/澳/俄/乌/印/中/白俄/朝/伊/古/叙/委与 `DIRECT`，修复正则边界碰撞问题，并将 `US*-ATT` / `US*-HOME` 等美国家宽节点置顶。
@@ -45,7 +45,7 @@
 4. **DNS 与 Sniffer 加固**：
    - 双组 `dns.fallback`（`#🤖 AI 专用` + `#🌐 通用代理`），杜绝单节点挂掉拖死全局海外解析。
    - 显式 `nameserver-policy`（`geosite:cn` 走国内 UDP DNS；`+.google.cn` / `+.googleapis.cn` / `+.gstatic.cn` 走海外 DoH）。
-   - `fake-ip-filter` 包含 `geosite:cn` 及 45 条国内常用 CDN（抖音/字节/B站/小红书/QQ 等），**不含 `"*.cn"`**。
+   - `fake-ip-filter-mode: "rule"`：15 条 AI/Google 关键词前置强制 `fake-ip`，紧接着放行 `DOMAIN-SUFFIX,cn,real-ip`、`geosite:cn` 与国内/游戏下载 CDN 为真实大陆 IP，末尾 `MATCH,fake-ip`。
    - 显式开启 `config.sniffer`。
 5. **关键规则优化**：
    - 流媒体规则置于 `GEOSITE,google` 之前（YouTube 走 `🎬 流媒体`）。
@@ -80,6 +80,10 @@
 12. **可选「非 AI 自动容灾」开关 + 自适应日志目录**：
     - `Script.js` 新增 `TRAFFIC_LENS_FAILOVER` 标记块（`nonAiAutoFailover` **默认 `false` 全手动**），「透 视」页提供一键开关：开启后仅 `🌐 通用代理` / `🎬 流媒体` / `📥 海外下载` 转为 `fallback`（断连自动切备，`lazy: true`、`interval: 180`、不含 `DIRECT`），`🤖 AI 专用` 与 `🎯 漏网之鱼` **始终 100% 手动锁死**。
     - 内置审计日志告别硬编码 `D:` 盘：按 `用户手动选择 -> 已存在的旧版 D:\AIhuancun\Gemini\temp\traffic-logs -> %USERPROFILE%\clash-traffic-logs -> %APPDATA%\...\traffic-logs` 顺序自动适配，失败自动兜底 AppData；「透 视」页右上角新增 **`换目录`**（与 **`默认目录`** 还原）按钮。`tools/analyze-traffic-logs.mjs` 同步扫描全部候选目录并自动挑最新日志。
+13. **2026-12-24 规则模式 Fake-IP 升级 + 坦克世界国服修复 + 家宽去噪（617 → 677 条）**：
+    - **升级 `dns.fake-ip-filter-mode: "rule"` + `nameserver-policy["+.cn"]`**：15 条 AI/Google 关键词前置强制 `fake-ip`，其余全部 `*.cn`（`DOMAIN-SUFFIX,cn,real-ip`）与 `geosite:cn` / 游戏及国内 CDN 直接返回真实大陆 IP。无需把数千条大陆 IP 塞进 Windows 路由表，即可彻底修复未收录进 `geosite:cn` 的国服游戏（如坦克世界 `login.wotcnq*.wotgame.cn` UDP 20013 Fake-IP 进不去）。
+    - **国服游戏与后台直连**：新增 `wotgame.cn`、`wggames.cn`、`cat-cn.wargaming.net`、`ouj.com`、`gfe.nvidia.com`、`telemetry.visualstudio.microsoft.com`、`windows.policies.live.net`、`storecatalogrevocation.storequality.microsoft.com`、`ocsp-certum.com` 与 `PROCESS-NAME,HipsDaemon.exe,DIRECT`（火绒安全）。
+    - **防止大流量创作站与海外广告污染 AI 住宅 IP**：新增 `nightly.link` → `📥 海外下载`；新增 `GEOSITE,pixiv`、Pixiv / Booth / VRoid / Patreon / DeviantArt / SchemaStore / Heroku / Zendesk / OneSignal / AWS WAF / `cat.wargaming.net` 及 29 个常见海外广告/RTB 域名 → `🌐 通用代理`。
 
 ### C. 便携版辅助工具（`tools/`）
 

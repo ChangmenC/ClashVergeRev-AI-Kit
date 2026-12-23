@@ -36,8 +36,8 @@
 - **原生「透 视」分流面板**：15 类预设分组卡片（活跃/代理/直连/风险）、筛选记忆、一键加规则、13 个开发进程独立开关（默认锁定 `claude.exe`、`codex.exe`、`language_server*.exe` 核心 AI 进程，其余保持关闭）。
 - **Fail-Closed 双道铁闸防撞直连**：14 条高区分度 `DOMAIN-KEYWORD` 在 `.cn` 直连规则前截胡新 AI 马甲域名 + `🎯 漏网之鱼` 移除 `DIRECT` 选项（宁可断连绝不误直连，未知域名仍标 `⚠️ 漏网` 供 AI 每日归类）。
 - **防漏网 + 防偷跑**：`find-process-mode: always` 全量进程识别、`🎯 漏网之鱼` 默认跟 `🤖 AI 专用`、后台 `≥30s 且 >50MB` 长连接大流量提醒。
-- **DNS/Sniffer 双重加固**：双组 `dns.fallback` + `geosite:cn` / `steam@cn` / `category-games@cn` / `microsoft@cn` / `apple-cn` 与国内/游戏下载 CDN `fake-ip-filter`（严禁 `*.cn`），解决抖音卡死与 AI 断连。
-- **全平台游戏 & 生产力分流（`617` 条规则）**：Steam / Epic / Xbox / EA / Ubisoft / 战网 / Riot 等「商店走代理、下载直连」；JetBrains / Adobe / Blender / Unity 安装包与 OneDrive / Dropbox 走低倍率下载；Notion / Figma / Obsidian / Postman / Vercel / Slack / Zoom 等走通用代理不蹭 AI 家宽；WPS / 飞书 / 语雀 / 阿里云盘 / 百度网盘 / NVIDIA 驱动下载直连。
+- **DNS/Sniffer 双重加固**：双组 `dns.fallback` + **`fake-ip-filter-mode: rule`**（15 条 AI/Google 关键词强制 `fake-ip`，其余全部 `*.cn` 与 `geosite:cn` / `steam@cn` / `category-games@cn` / `microsoft@cn` / `apple-cn` / 国内及游戏 CDN 直接返回真实大陆 IP），彻底解决抖音卡死、AI 断连与国服游戏（如坦克世界）UDP 握手失败。
+- **全平台游戏 & 生产力 & 创作/广告隔离分流（`677` 条规则）**：Steam / Epic / Xbox / EA / Ubisoft / 战网 / Riot 等「商店走代理、下载直连」；坦克世界国服域名直连；JetBrains / Adobe / Blender / Unity 安装包与 OneDrive / Dropbox / `nightly.link` 走低倍率下载；Notion / Figma / Obsidian / Postman / Vercel / Slack / Zoom / Pixiv / Booth / Patreon / DeviantArt 与常见海外 RTB 广告域名走通用代理不蹭 AI 家宽；WPS / 飞书 / 语雀 / 阿里云盘 / 百度网盘 / NVIDIA 驱动下载 / 火绒安全直连。
 - **日志录制（无 D 盘免重编译）+ 企业 VPN 静默采集**：内置每日 JSONL 自动录制，自动适配日志目录并支持 UI **`换目录`** + 便携分析脚本 + 不与 Cisco AnyConnect 冲突的静默记录器。
 
 > **想看完整 12 维差异与优势分析？** 请直接阅读 **[`VS_OFFICIAL.md`](./VS_OFFICIAL.md)**。
@@ -55,7 +55,7 @@
 | `docs/assets/traffic-lens-preview.png` | 「透 视」分流面板脱敏示例截图 |
 | `bin/Clash.Verge_2.6.0_x64-setup.exe` | 官方原版 `v2.6.0` 安装包（GitHub 请从 **Releases** 下载） |
 | `bin/clash-verge.exe` | 已编译好的定制版主程序（GitHub 请从 **Releases** 下载） |
-| `config/Script.js` | 最终加固版全局扩展脚本（**617 条规则**、纯 `select` 策略组、Fail-Closed 双道铁闸、全平台游戏与生产力分流、DNS/Sniffer 加固） |
+| `config/Script.js` | 最终加固版全局扩展脚本（**677 条规则**、纯 `select` 策略组、Fail-Closed 双道铁闸、`fake-ip-filter-mode: rule` 全 `.cn` 真实 IP、全平台游戏与生产力分流、DNS/Sniffer 加固） |
 | `config/config-log-level-tip.txt` | 修改 `log-level: info` 的说明（不含任何个人隐私配置） |
 | `source-patch/` | 全部 15 个修改/新增源码文件 + `modified-files.patch` + `PATCH_SUMMARY.md` |
 | `tools/analyze-traffic-logs.mjs` | 便携版 Clash 内置日志分析脚本（零依赖，自动查找日志目录） |

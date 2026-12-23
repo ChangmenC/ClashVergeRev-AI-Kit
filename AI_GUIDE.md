@@ -12,7 +12,7 @@
 
 1. **核心组件**
    - 定制版客户端：`bin/clash-verge.exe`（基于官方 Clash Verge Rev `v2.6.0` / commit `a5f58a7f5a95eb59cba5e6b7bbe3bb858185c8fd`，内核 Mihomo Meta）。
-   - 全局分流脚本：`config/Script.js`（当前共 **617 条规则**，无外部 `rule-providers` 依赖，仅使用内核自带 `geosite.dat` / `geoip.dat`）。
+   - 全局分流脚本：`config/Script.js`（当前共 **677 条规则**，无外部 `rule-providers` 依赖，仅使用内核自带 `geosite.dat` / `geoip.dat`）。
    - 内置「透 视」面板（路由 `/traffic-lens`）：实时分类（15 个预设分组）、筛选记忆（`localStorage` key `clash-verge:traffic-lens:recorder:v1` / `clash-verge:traffic-lens:filters:v1`）、一键写入规则、单进程锁定开关（默认全 `OFF`）。
    - 后台监控与审计录制（挂载在 `src/pages/_layout.tsx`）：
      - `useLongTrafficMonitor()`：监控 `>= 30s` 且 `>= 50MB` 的非 `DIRECT` 活跃连接。
@@ -36,8 +36,8 @@
    - `config.dns`：
      - `nameserver` / `direct-nameserver` / `proxy-server-nameserver` 同时保留纯 UDP（`223.5.5.5`、`119.29.29.29`）和 DoH。
      - `fallback` 使用**双组**（`https://1.1.1.1/dns-query#🤖 AI 专用` + `https://8.8.8.8/dns-query#🌐 通用代理`），防止单个节点失效导致全部海外 DNS 解析瘫痪。
-     - `nameserver-policy` 显式把 `geosite:cn` 交给国内 DNS，把 `+.google.cn` / `+.googleapis.cn` / `+.gstatic.cn` 交给海外 DoH。
-     - `fake-ip-filter` 包含 `"geosite:cn"` 和 45 条国内常用 CDN（抖音/字节/B站/小红书/QQ 等），**严禁写入 `"*.cn"`**（否则会让 `google.cn`/`googleapis.cn` 绕过 fake-ip）。
+     - `nameserver-policy` 显式把 `geosite:cn` 与 `+.cn` 交给国内 DNS，把 `+.google.cn` / `+.googleapis.cn` / `+.gstatic.cn` / `+.openai.cn` / `+.anthropic.cn` / `+.claude.cn` / `+.gemini.cn` 交给海外 DoH（Mihomo 按更具体的域名优先匹配）。
+     - **`fake-ip-filter-mode: "rule"`**：将 15 条 AI/Google/认证关键词置于最前强制 `fake-ip`（防新 `.cn` 马甲域名绕过），紧接着放行 **`DOMAIN-SUFFIX,cn,real-ip`** + `GEOSITE,cn` / 游戏平台 / 国内 CDN 为 `real-ip`，末尾 `MATCH,fake-ip`。这样无需往 Windows 路由表塞几千条大陆 CIDR，即可让包括坦克世界等未收录进 `geosite:cn` 的国服 `.cn` 游戏直接拿到真实大陆 IP 并通过 `GEOIP,CN,DIRECT` 直连。
    - `config.sniffer` 显式开启（`force-dns-mapping: true`、`parse-pure-ip: true`）。
 
 4. **内置日志 vs 静默记录器**
@@ -116,7 +116,7 @@
      13. 国内云厂商、开发镜像站、国内办公/网盘（WPS/飞书/语雀/Apifox/阿里云盘/百度网盘）、NVIDIA 驱动下载、Steam 下载兜底、`QQ.exe`/`Weixin.exe` → `DIRECT`
      14. `GEOSITE,steam@cn` / `microsoft@cn` / `apple-cn` / `cn` 与 `GEOIP,CN` → `DIRECT`
      15. `MATCH,🎯 漏网之鱼`（策略组仅含 `[🤖 AI 专用, 🌐 通用代理]`，**已移除 `DIRECT`**，默认指向 `🤖 AI 专用`）
-   - 同步更新 `fake-ip-filter`（仅国内确认直连的域名/CDN 与游戏下载 CDN，**禁止加 `"*.cn"`**）。
+   - 同步更新 `fake-ip-filter`（`rule` 模式下确保 15 条 AI/Google 关键词始终在 `DOMAIN-SUFFIX,cn,real-ip` 之前）。
 4. **改完必须验证**
    - 运行 `node --check "<Script.js>"` 检查语法。
    - 用 `verge-mihomo.exe -t` 校验最终生成配置，确认 `test is successful`。
