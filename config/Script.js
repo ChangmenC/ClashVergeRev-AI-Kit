@@ -574,6 +574,14 @@ function main(config, profileName) {
     "auto-route": true,
     "auto-detect-interface": true,
     "dns-hijack": ["any:53", "tcp://any:53"],
+    // 坦克世界国服 (8.133.124.0/22) 与 360 WGC (47.123.96.0/20) 直接走物理网卡绕过 TUN，解决 BigWorld UDP 20013 握手卡死
+    "route-exclude-address": dedupe([
+      ...(Array.isArray(prevTun["route-exclude-address"])
+        ? prevTun["route-exclude-address"]
+        : []),
+      "8.133.124.0/22",
+      "47.123.96.0/20",
+    ]),
   });
 
   // ---------- 5. 分流规则（严格按优先级从上到下匹配） ----------

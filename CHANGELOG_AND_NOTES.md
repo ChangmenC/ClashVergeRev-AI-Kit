@@ -84,6 +84,7 @@
     - **升级 `dns.fake-ip-filter-mode: "rule"` + `nameserver-policy["+.cn"]`**：15 条 AI/Google 关键词前置强制 `fake-ip`，其余全部 `*.cn`（`DOMAIN-SUFFIX,cn,real-ip`）与 `geosite:cn` / 游戏及国内 CDN 直接返回真实大陆 IP。无需把数千条大陆 IP 塞进 Windows 路由表，即可彻底修复未收录进 `geosite:cn` 的国服游戏（如坦克世界 `login.wotcnq*.wotgame.cn` UDP 20013 Fake-IP 进不去）。
     - **国服游戏与后台直连**：新增 `wotgame.cn`、`wggames.cn`、`cat-cn.wargaming.net`、`ouj.com`、`gfe.nvidia.com`、`telemetry.visualstudio.microsoft.com`、`windows.policies.live.net`、`storecatalogrevocation.storequality.microsoft.com`、`ocsp-certum.com` 与 `PROCESS-NAME,HipsDaemon.exe,DIRECT`（火绒安全）。
     - **防止大流量创作站与海外广告污染 AI 住宅 IP**：新增 `nightly.link` → `📥 海外下载`；新增 `GEOSITE,pixiv`、Pixiv / Booth / VRoid / Patreon / DeviantArt / SchemaStore / Heroku / Zendesk / OneSignal / AWS WAF / `cat.wargaming.net` 及 29 个常见海外广告/RTB 域名 → `🌐 通用代理`。
+    - **TUN 硬件直通排除网段**：在 `config.tun["route-exclude-address"]` 中添加坦克世界国服登录/战斗服网段 `8.133.124.0/22` 与 360 WGC 网段 `47.123.96.0/20`，彻底绕过虚拟 TUN 网卡（解决 BigWorld UDP 20013 在 `gvisor` 栈下握手卡死）。
 
 ### C. 便携版辅助工具（`tools/`）
 
