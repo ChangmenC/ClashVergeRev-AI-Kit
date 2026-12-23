@@ -37,7 +37,7 @@
    - `ChatGPT.exe` / `Antigravity.exe` 等内置浏览器桌面壳访问**明确规则命中且不含 AI/Google/认证遥测关键词**的普通网站（如 QQ 音乐、微信登录、Figma）自动归入 `浏览器 · 其他网页`，不再误拉红色 `🚨 AI风险`；而 AI 域名直连、空规则 `mode=direct` 及纯 CLI/后端进程（`claude.exe` / `codex.exe` / `language_server*.exe`）直连依然 100% 飙红告警。
    - 顶部红色 AI 风险横幅新增 **`清空历史`** 快捷按钮。
 
-### B. 加固版分流脚本（`config/Script.js`，502 条规则）
+### B. 加固版分流脚本（`config/Script.js`，617 条规则）
 
 1. **零自动切换防风控**：5 个策略组全部为纯 `select`（`🤖 AI 专用`、`🎬 流媒体`、`🌐 通用代理`、`📥 海外下载`、`🎯 漏网之鱼`），彻底去除 `url-test` / `fallback` 自动测速乱跳 IP。
 2. **节点清洗**：直接从 `config.proxies` 剔除假服务器（`1.1.1.1` 等）与公告/到期信息节点；`🤖 AI 专用` 严格排除港/澳/俄/乌/印/中/白俄/朝/伊/古/叙/委与 `DIRECT`，修复正则边界碰撞问题，并将 `US*-ATT` / `US*-HOME` 等美国家宽节点置顶。
@@ -73,6 +73,10 @@
     - 提前直连 **Epic Games、Xbox / Microsoft Store / Windows Update、EA / Origin、Ubisoft Connect、Battle.net / Blizzard、Riot Games、Rockstar、PlayStation、Nintendo、GOG** 的 46 个下载 CDN 域名，并同步加入 `dns.nameserver-policy` 与 `fake-ip-filter`。
     - 补充 `GEOSITE,category-games@cn,DIRECT` 与 `GEOSITE,microsoft@cn,DIRECT`（含国内 DNS 策略）。
     - 上述下载规则生效后，将 `GEOSITE,epicgames/ea/ubisoft/blizzard/riot` 的商店、登录与社区统一归入 `🌐 通用代理`，不再蹭 `🤖 AI 专用` 家宽流量。
+11. **2026-12-23 生产力工具、设计协作、IDE 与国内办公/驱动全量分流（502 → 617 条）**：
+    - **`📥 海外下载`（低倍率组）**：JetBrains / Adobe / Blender / Unity 大体积安装包与插件、`brew`/`k8s`/`quay`/`anaconda`/`astral`/Ubuntu/Debian/Flathub/SourceForge/Chocolatey/Winget/`nodejs.org`/`python.org`/`go.dev`/MEGA、`GEOSITE,onedrive`、`GEOSITE,dropbox`。
+    - **`🌐 通用代理`（不蹭 AI 家宽）**：`GEOSITE,notion/figma/slack/zoom/jetbrains/adobe`（位于安装包下载规则之后），以及 Obsidian、Linear、Atlassian/Jira/Trello、Miro、Airtable、Coda、ClickUp、Asana、Monday、Loom、Canva、Dribbble、Behance、Framer、Webflow、Sketch、Spline、Postman/Insomnia、Vercel/Netlify/Railway/Render/Fly/Heroku、Cloudflare Dash/Docs、StackOverflow/Medium/Dev.to/HN、Mozilla/W3Schools、Grammarly/Raycast/1Password/Bitwarden/Tailscale/ngrok/`ifconfig.me`/`ipinfo.io`。
+    - **`DIRECT` 直连（含国内 DNS 与 `fake-ip-filter`）**：NVIDIA 驱动下载（`ota-downloads.nvidia.com`、`download.nvidia.com`、`nvidia.cn`）、`GEOSITE,apple-cn`、Windows/Edge/OCSP 杂项（`msedge.api.cdp.microsoft.com`、`displaycatalog.mp.microsoft.com`、`oneocsp.microsoft.com`、`ocsp.rootca1.amazontrust.com`），以及 WPS/金山文档、飞书、语雀、蓝湖/即时设计/MasterGo、Apifox、阿里云盘/百度网盘/夸克网盘。
 
 ### C. 便携版辅助工具（`tools/`）
 
