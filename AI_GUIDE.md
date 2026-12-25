@@ -165,7 +165,9 @@
 | 现象 | 常见根因 | 处理方法 |
 | :--- | :--- | :--- |
 | 规则模式下 **ChatGPT / AI 打不开**，但全局或老 VPN 能开 | ① 当前 `🤖 AI 专用` 选中的节点已失效/0 字节响应（例如某家宽节点宕机）；② 同时开着企业全局 VPN 造成 DNS 超时（`dns resolve failed`） | ① 在「代 理」切换一个健康的干净节点（如测试 `US01-ATT`），抓日志确认是否有传输字节；② 确认没有 Cisco AnyConnect 等全隧道网卡处于 `Up` 状态；③ 检查 `dns.fallback` 是否是双组而非单一故障组。 |
-| 开启梯子后 **抖音 / 国内视频卡住** | ① `fake-ip-filter` 缺失 `geosite:cn` 或字节/抖音/B站/小红书 CDN；② 缺失 `nameserver-policy` 的 `geosite:cn` 规则；③ `dns.fallback` 单组指向了死节点拖垮解析 | 对齐本包 `config/Script.js` 的 `dns` 配置（45 条 `fake-ip-filter` + `geosite:cn` `nameserver-policy` + 双组 `fallback`）。 |
+| 开启梯子后 **抖音 / 国内视频卡住** | ① `fake-ip-filter` 缺失 `geosite:cn` 或字节/抖音/B站/小红书 CDN；② 缺失 `nameserver-policy` 的 `geosite:cn` 规则；③ `dns.fallback` 单组指向了死节点拖垮解析 | 对齐本包 `config/Script.js` 的 `dns` 配置（`fake-ip-filter-mode: rule` + `geosite:cn` / `+.cn` `nameserver-policy` + 双组 `fallback`）。 |
+| **`accounts.google.com` 等报 `ERR_CONNECTION_CLOSED` / `down=0`** | 当前 AI 节点（如家宽节点）UDP 443（QUIC / HTTP/3）丢包或 TLS 握手被重置 | ① 将 `Script.js` 顶部的 `const BLOCK_AI_QUIC = false;` 改为 **`true`**，强制回退 TCP；② 若仍频繁断开，在「代 理」→ `🤖 AI 专用` 切换到其他干净且稳定的美/日/新节点并固定使用。 |
+| **坦克世界等国服老游戏进不去（`predefined_hosts.py` 报 `ReferenceError` 或 UDP 握手卡死）** | ① 旧版 Python 2.7 `urllib2` 检测到 Windows 开启「系统代理」时触发弱引用崩溃；② 游戏 UDP 流量被虚拟 TUN 网卡（尤其 `gvisor` 栈）劫持 | ① 已开 TUN 模式时**关闭「系统代理」**（仅保留「虚拟网卡模式 + 规则模式」）；② 在 `config.tun["route-exclude-address"]` 添加游戏网段直通物理网卡（已内置 `8.133.124.0/22`、`47.123.96.0/20`），必要时将 TUN 协议栈从 `gVisor` 改为 `Mixed` 或 `System`。 |
 | 「透 视」面板里 **`process` 字段全是空** | Mihomo 默认 `find-process-mode: strict`，在所有单进程开关关闭时跳过进程解析 | 确认 `Script.js` 中包含 `config["find-process-mode"] = "always"` 并已重载。 |
 | **`api.githubcopilot.com` 等被误归为社交类** | 短域名（如 `t.co`）未锚定导致子串误匹配 | 本包 `source-patch/src/utils/traffic-lens.ts` 已用 `(?:^|\.)...$` 修复；未来新增短域名规则时务必同样锚定。 |
 | **`🤖 AI 专用` 里混入俄罗斯/澳大利亚，或新加坡/美国被误剔除** | 正则 `/IN/i` 误伤 `Singapore/United/Spain`，`/US/i` 误伤 `Russia/Australia` | 保持 `aiBlockZhEnRegex` 与区分大小写且带词边界的 `aiBlockCodeRegex` 分开判断，切勿改成简单 `/IN|US/i`。 |
